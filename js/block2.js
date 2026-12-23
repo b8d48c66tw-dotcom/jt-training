@@ -134,8 +134,8 @@ const plan = [
   { phase: 'Build', p: 'build', rounds: 3, rest: 75, tue: steady(30), eng: fitness(5, 1, 1), note: 'Add a little weight wherever last week felt comfortable.' },
   { phase: 'Build', p: 'build', rounds: 3, rest: 75, tue: steady(35), eng: fitness(5, 1, 1), note: 'The biggest week of this phase. An easier one is next.' },
   { phase: 'Build', p: 'build', rounds: 2, rest: 90, e: 'light', tue: steady(25), eng: fitness(4, 1, 1), check: true, note: 'Lighter week. Measure up on Sunday and compare your photos.' },
-  { phase: 'Peak', p: 'peak', rounds: 3, rest: 60, tue: steady(30, true), eng: fitness(3, 2, 1), note: 'Peak phase: shortest rests, 2 min intervals, some faster running.' },
-  { phase: 'Peak', p: 'peak', rounds: 3, rest: 60, tue: tempo(3, 3), eng: fitness(3, 2, 1), note: 'First tempo run. Comfortably hard means you can say a few words, not chat.' },
+  { phase: 'Peak', p: 'peak', rounds: 3, rest: 60, tue: steady(30, true), eng: fitness(3, 2, 1), note: 'Peak phase: shortest rests, 2 min intervals, some faster running. Last cricket game of the season on Saturday 20 March.' },
+  { phase: 'Peak', p: 'peak', rounds: 3, rest: 60, tue: tempo(3, 3), eng: fitness(3, 2, 1), note: 'Cricket is done, so Thursday and Saturday are walk days, or a spare day to catch up a missed session. First tempo run. Comfortably hard means you can say a few words, not chat.' },
   { phase: 'Peak', p: 'peak', rounds: 3, rest: 60, tue: tempo(4, 2), eng: fitness(3, 2, 1), note: 'The top of the block. Hold your form and enjoy how fit you feel.' },
   { phase: 'Peak', p: 'peak', rounds: 2, rest: 75, e: 'light', tue: test5k, eng: fitness(4, 0.5, 1), check: true,
     note: 'Lighter week. 5 km check on Tuesday, then measure up and take photos on Sunday. Three weeks to go after this.' },
@@ -146,6 +146,9 @@ const plan = [
   { phase: 'Finish', p: 'build', rounds: 2, rest: 75, e: 'light', tue: test5k, eng: fitness(4, 0.5, 1), check: true,
     note: 'Finish week. 5 km on Tuesday to beat your April time, then final measurements and photos on Sunday. Back to work Monday 3 May in great shape.' },
 ];
+// Last cricket game is Sat 20 March 2027 (week 12). After that Thursday and Saturday are walk days.
+const LAST_CRICKET_WEEK = 12;
+const noCricket = { 4: null, 6: null };
 const addDays = (iso, n) => {
   const [y, m, d] = iso.split('-').map(Number);
   const x = new Date(y, m - 1, d + n);
@@ -154,7 +157,7 @@ const addDays = (iso, n) => {
 export const weeks = plan.map((w, i) => {
   const effort = EFFORT[w.e || w.p];
   return { n: i + 1, start: addDays(START, i * 7), phase: w.phase, rounds: w.rounds, roundRest: w.rest, effort,
-    notes: `${w.note} ${effort}.`, days: w.days || {}, tue: w.tue, ...(w.sun ? { sun: w.sun } : {}), engine: w.eng, check: !!w.check,
+    notes: `${w.note} ${effort}.`, days: { ...(i + 1 > LAST_CRICKET_WEEK ? noCricket : {}), ...(w.days || {}) }, tue: w.tue, ...(w.sun ? { sun: w.sun } : {}), engine: w.eng, check: !!w.check,
     ex: { strengthA: A[w.p], strengthB: B[w.p] } };
 });
 export const phases = [
@@ -180,6 +183,19 @@ export function extendBlock(s) {
   s.program.phases = structuredClone(phases);
   if (s.settings.endDate === '2027-04-11') s.settings.endDate = settings.endDate;
   if (s.settings.goalDate === '2027-04-11') s.settings.goalDate = settings.goalDate;
+}
+
+// v7: cricket ends Sat 20 March. For apps already on this block; anything edited by hand is kept.
+export function endCricket(s) {
+  if (s.pendingBlock || s.settings.startDate !== START) return;
+  for (const w of s.program.weeks) {
+    if (w.n <= LAST_CRICKET_WEEK) continue;
+    w.days = { ...noCricket, ...(w.days || {}) };
+  }
+  for (const n of [12, 13]) {
+    const w = s.program.weeks[n - 1];
+    if (w && /^(Peak phase: shortest rests, 2 min intervals, some faster running\. Effort|First tempo run\.)/.test(w.notes)) w.notes = weeks[n - 1].notes;
+  }
 }
 
 // Move a stored app over to this block. Logs, daily ticks and weigh-ins are left alone; the old plan is archived.

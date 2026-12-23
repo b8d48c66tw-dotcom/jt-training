@@ -91,12 +91,14 @@ export function statusOf(item, t = U.today()) {
   return item.date === t ? 'today' : 'planned';
 }
 
-// Training days in the same program week, from today on, with no core session already.
+// Days in the same program week, from today on, with no core session or cricket already.
 export function freeDays(item, from = U.today()) {
   const res = [];
   for (const d of weekDays(item.week)) {
     if (d < from || d === item.date) continue;
-    if (!state.settings.trainingDays.includes(U.dow(d))) continue;
+    // This block names its own cricket and rest days, so any other day is fair game.
+    if (!week(item.week).ex && !state.settings.trainingDays.includes(U.dow(d))) continue;
+    if (d < (state.settings.firstDay || d)) continue;
     if (itemsOn(d).some((i) => isCore(i.key) || isCricket(i.key))) continue;
     res.push(d);
   }

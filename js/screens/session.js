@@ -333,7 +333,7 @@ function previewSections(item, info) {
       return tl(info.flow ? P.imgFor(sg.l) : null, U.esc(sg.l.replace(/ - tap Next when done/i, '')), sg.s ? '' : 'Tap Next when you get there', { k: sg.k || 'run', end: len(sg.s) });
     }).join('');
     if (info.type === 'engine') return `<div class="sp-kick">The plan</div><ol class="sp-plan">${stage('hard', 'The session', `${r.minutes} min`)}${parts}</ol>`
-      + coach('Easy on the legs', 'Hard means breathing heavily but in control. Keep the easy parts very easy. There is probably a game tomorrow.');
+      + coach('Easy on the legs', `Hard means breathing heavily but in control. Keep the easy parts very easy.${P.itemsOn(U.addDays(item.date, 1)).some((i) => P.isCricket(i.key)) ? ' There is a game tomorrow.' : ''}`);
     const s2 = state.settings;
     return `<div class="sp-kick">The plan</div><ol class="sp-plan">${stage('easy', 'The run', `${r.minutes} min`)}${parts}</ol>`
       + coach('Keep it easy', `Heart rate under ${s2.hrCapLow} - ${s2.hrCapHigh} (about ${s2.easyPace}). Walking to stay under it is fine.${r.kind === 'tempo' ? ` Tempo = comfortably hard, about ${s2.tempoPace}.` : ''}`);
