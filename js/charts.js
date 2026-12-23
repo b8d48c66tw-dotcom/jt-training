@@ -88,7 +88,7 @@ export function barChart(opts) {
       const r = Math.min(4, bw / 2, h);
       svg += `<path class="bar ${b.cls || ''}" d="M${x},${H - PAD.b} V${y + r} Q${x},${y} ${x + r},${y} H${x + bw - r} Q${x + bw},${y} ${x + bw},${y + r} V${H - PAD.b} Z"/>`;
     }
-    if (i % every === 0 || i === n - 1) svg += `<text class="axis" x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(b.label)}</text>`;
+    if ((i % every === 0 && n - 1 - i >= every * 0.7) || i === n - 1) svg += `<text class="axis" x="${x + bw / 2}" y="${H - 8}" text-anchor="${n > 10 && i === n - 1 ? 'end' : 'middle'}">${esc(b.label)}</text>`;
     hover.push({ x: x + bw / 2, y: Math.min(y, H - PAD.b - 2), tip: b.tip || `${b.label}: ${yFmt(b.value)}` });
   });
   const id = 'c' + ++seq;

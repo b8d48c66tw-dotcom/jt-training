@@ -1,7 +1,7 @@
 // Offline cache. Bump VERSION whenever app files change so phones pick up the update.
-const VERSION = 'jt-training-v31';
+const VERSION = 'jt-training-v32';
 const FILES = [
-  './', './index.html', './manifest.webmanifest', './css/app.css',
+  './', './index.html', './manifest.webmanifest', './css/app.css', './fonts/barlow-400.woff2', './fonts/barlow-500.woff2', './fonts/barlow-600.woff2', './fonts/barlow-700.woff2', './fonts/barlow-condensed-600.woff2', './fonts/barlow-condensed-700.woff2',
   './js/app.js', './js/core.js', './js/store.js', './js/seed.js', './js/block2.js', './js/plan.js', './js/util.js', './js/timer.js', './js/charts.js', './js/visual.js', './js/media.js',
   './js/screens/today.js', './js/screens/week.js', './js/screens/session.js', './js/screens/log.js',
   './js/screens/progress.js', './js/screens/food.js', './js/screens/settings.js',

@@ -165,7 +165,7 @@ function goalHero() {
   return pageHero({
     kick: `Week ${cw} of ${P.weekCount()} - ${U.esc(P.week(cw).phase)}`, title: 'Progress', cls: 'pg-prog',
     sub: avg != null ? `${U.round1(lost).toFixed(1)} kg down - ${U.round1(Math.max(0, avg - s.goalWeight)).toFixed(1)} to go` : `${s.startWeight} kg to ${s.goalWeight} kg by ${U.fmtDate(s.goalDate)}`,
-    side: `<div class="pg-ring">${rings([{ pct, color: '#ffb23f' }], `${Math.round(pct * 100)}%`, '', 104)}<small>of goal</small></div>`,
+    side: `<div class="pg-ring">${rings([{ pct, color: 'var(--mark)' }], `${Math.round(pct * 100)}%`, '', 104)}<small>of goal</small></div>`,
     stats: [[avg != null ? U.round1(avg).toFixed(1) : '-', '7-day avg kg'], [daysLeft, 'days left'], [proj ? U.round1(proj.value).toFixed(1) : '-', `kg on ${U.fmtDate(s.goalDate)}`]],
   });
 }
@@ -207,6 +207,15 @@ function streakTiles() {
   </div>`;
 }
 
+// This week's daily wins, moved here from Today to keep that page short.
+function winsWeek() {
+  const t = U.today();
+  const s = P.winStats(t);
+  return card(`<h2>Wins this week</h2><div class="wk-wins">
+    <div class="ww-bars">${s.week7.map((x) => `<span class="${x.d === t ? 'now' : ''} ${x.n >= P.GOOD_DAY ? 'good' : ''}"><i><em style="height:${Math.round((x.n / x.of) * 100)}%"></em></i><small>${U.dayShort(x.d)[0]}</small></span>`).join('')}</div>
+    <div class="ww-t"><b>${s.week}</b><small>day streak ${s.streak}</small><em>best streak ${s.best}</em></div></div>`);
+}
+
 function journalPreview() {
   const names = new Map();
   for (const a of state.activities) if (a.type === 'strength') for (const e of a.exercises || []) if (e.reps?.some((r) => r != null)) names.set(e.name, true);
@@ -220,7 +229,7 @@ function journalPreview() {
 export function renderProgress() {
   const s = state.settings;
   const cw = P.currentWeek();
-  let html = goalHero() + streakTiles() + journalPreview();
+  let html = goalHero() + streakTiles() + winsWeek() + journalPreview();
   html += `<div class="prog-page">${weightSection()}${strengthSection()}${kmSection()}${paceSection()}</div>`;
   html += `<div class="sec-h"><span>Weekly check-ins</span><small>Review each week</small></div>
     <div class="ci-row">${Array.from({ length: P.weekCount() }, (_, i) => {

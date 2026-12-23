@@ -271,7 +271,7 @@ function renderRunning(v) {
   set('ringsub', sg.s ? (v.paused ? 'paused' : 'left') : 'tap next');
   // Target chips: the step's detail (reps, side, round info) plus the weight.
   const parts = (sg.sub || '').split(/ - (?=[A-Za-z])/).map((t) => t.trim().replace(/^Round (\d+) of (\d+) next: .*$/i, 'Next: round $1 of $2')).filter(Boolean);
-  if (sg.load && sg.kg) parts.push(`${sg.kg} kg`);
+  if (sg.load && sg.kg && !/ kg\b/.test(sg.sub || '')) parts.push(`${sg.kg} kg`);
   html('chips', parts.map((t) => `<span>${U.esc(t)}</span>`).join(''));
   const restCue = restOfLabel.join(' - ');
   set('cue', sg.k === 'work' || sg.k === 'hold' || sg.k === 'warm' ? sg.cue || '' : isRest && restCue ? restCue.charAt(0).toUpperCase() + restCue.slice(1) + '.' : '');
@@ -379,7 +379,7 @@ function renderDone(el, v) {
     stats = tile(U.fmtDuration(v.totalElapsed), 'Total time') + tile(streak, 'Week streak');
     ctas = active.onDoneHash ? '<button class="cta cta-block" data-act="timer-log">Log it</button>' : '<button class="cta cta-block" data-act="timer-close">Done</button>';
   }
-  const confetti = Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 360 / 14}deg;--d:${70 + (i % 3) * 18}px;--c:${['#ffb23f', '#ff9f45', '#f3e3cb', '#ffd58a'][i % 4]}"></i>`).join('');
+  const confetti = Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 360 / 14}deg;--d:${70 + (i % 3) * 18}px;--c:${['#ffb23f', '#9ccc65', '#fff6e9', '#ffd58a'][i % 4]}"></i>`).join('');
   el.innerHTML = `
     <div class="dn-hero">
       ${active.bgImg ? `<div class="pl2-photo">${flip(active.bgImg, 'flip-bg')}</div>` : ''}

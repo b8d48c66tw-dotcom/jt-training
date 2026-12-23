@@ -239,22 +239,17 @@ function winsCard(t) {
   const fresh = (w) => prev && w.done && !prev.done.has(w.key);
   const party = prev && all && prev.done.size < list.length;
   seen = { t, done: new Set(list.filter((w) => w.done).map((w) => w.key)) };
-  const left = list.length - n;
-  const line = all ? 'Full house. Every box ticked.' : n >= P.GOOD_DAY ? `Good day banked. ${left} more for a full house.` : n ? `${P.GOOD_DAY - n} more and today counts towards your streak.` : 'Start with the easy one. Tick something off.';
   const btn = (w) => {
     const act = w.key === 'walk' ? `data-act="toggle-walk" data-date="${t}"` : w.key === 'mobility' ? `data-act="toggle-mob" data-date="${t}"`
       : w.key === 'session' ? `data-act="jump" data-to="c-sess"` : `data-act="jump" data-to="${w.key === 'food' ? 'c-food' : 'c-weigh'}"`;
     const ic = w.key === 'session' && w.label === 'Cricket' ? WIN_IC.cricket : WIN_IC[w.key];
     return `<button class="win ${w.done ? 'on' : ''} ${fresh(w) ? 'pop' : ''}" ${act} aria-label="${w.label}${w.done ? ', done' : ', not done yet'}" style="--p:${Math.round(Math.min(1, w.part || 0) * 100)}"><i>${ic}${w.done ? '<em>&#10003;</em>' : ''}</i><span>${w.label}</span></button>`;
   };
-  const burst = party ? `<div class="win-party" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--r:${(i * 83) % 360}deg;--t:${(i % 7) * 60}ms;--c:${['#ffb23f', '#ff5a36', '#f3e3cb', '#ff9248'][i % 4]}"></i>`).join('')}</div>` : '';
+  const burst = party ? `<div class="win-party" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--r:${(i * 83) % 360}deg;--t:${(i % 7) * 60}ms;--c:${['#ffb23f', '#9ccc65', '#fff6e9', '#ff7a55'][i % 4]}"></i>`).join('')}</div>` : '';
   return `<section class="card wins ${all ? 'full' : ''}">${burst}
     <div class="wins-h"><div><small>${isToday ? "Today's wins" : 'Wins'}</small><b>${n}<span>/${list.length}</span></b></div>
       ${isToday ? `<div class="wins-streak ${s.streak ? 'lit' : ''}">${flame}<span><b>${s.streak}</b><small>day streak</small></span></div>` : ''}</div>
     <div class="wins-row n${list.length}">${list.map(btn).join('')}</div>
-    ${isToday ? `<p class="wins-line">${line}</p>
-    <div class="wins-week"><div class="ww-bars">${s.week7.map((x) => `<span class="${x.d === t ? 'now' : ''} ${x.n >= P.GOOD_DAY ? 'good' : ''}"><i><em style="height:${Math.round((x.n / x.of) * 100)}%"></em></i><small>${U.dayShort(x.d)[0]}</small></span>`).join('')}</div>
-      <div class="ww-t"><b>${s.week}</b><small>wins this week</small><em>Best streak ${s.best}</em></div></div>` : ''}
   </section>`;
 }
 on('toggle-walk', (el) => { const d = day(el.dataset.date); d.walk = !d.walk; commit(); });
