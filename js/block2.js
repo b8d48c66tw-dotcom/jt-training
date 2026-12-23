@@ -1,5 +1,6 @@
 // Block 2: lead-in from Fri 1 January 2027, then 15 weeks from Mon 18 January to Sun 2 May (back at work Mon 3 May).
-// Four main sessions a week (Strength A, run, Strength B, fitness) plus a daily walk, built around cricket.
+// Four main sessions a week (Strength A, easy cardio, Strength B, fitness) plus a daily walk, built around cricket.
+// Everything can be done at home with a baby around. Runs are optional: each week's run (tue) can be swapped in for easy cardio.
 
 const seg = (l, min, k) => ({ l, s: Math.round(min * 60), k });
 const rep = (x, items, dropLast = false) => ({ x, dropLast, items });
@@ -33,6 +34,17 @@ function fitness(x, work, easy) {
   ];
   return { title: `Row and bike: ${x} x ${dur(work)} hard / ${dur(easy)} easy on each`, minutes: minutesOf(segments), segments };
 }
+
+// ---- easy cardio (bike and rower at home, instead of a run) -----------------------------------
+const flow = (title, segments, extra = {}) => ({ title, minutes: minutesOf(segments), segments, ...extra });
+const easyCardio = (b1, r, b2) => flow(`${b1 + b2} min bike and ${r} min row, all easy`,
+  [seg('Easy BikeErg', b1, 'easy'), seg('Easy row', r, 'easy'), seg('Easy spin', b2, 'easy')]);
+const brisk = (x, work) => flow(`Easy bike with ${x} x ${work} min brisk, then an easy row`,
+  [seg('Easy BikeErg', 6, 'warm'), rep(x, [seg('Tempo - comfortably hard', work, 'tempo'), seg('Easy spin', 2, 'easy')]), seg('Easy row', 5, 'cool')]);
+const rowTest = flow('10 min row test: how many metres can you cover?',
+  [seg('Easy BikeErg', 5, 'warm'), seg('Easy row', 3, 'warm'), seg('Row hard', 10, 'hard'), seg('Easy spin', 4, 'cool')], { test: true });
+const CARDIO = [easyCardio(8, 4, 3), easyCardio(8, 4, 3), easyCardio(10, 5, 3), easyCardio(10, 5, 5), easyCardio(10, 6, 6), easyCardio(12, 6, 7), rowTest,
+  easyCardio(12, 6, 7), easyCardio(14, 7, 7), easyCardio(15, 8, 7), rowTest, brisk(4, 3), brisk(3, 5), brisk(4, 4), rowTest, easyCardio(15, 8, 7), brisk(4, 4), rowTest];
 
 // ---- strength exercise lists by phase ----------------------------------------------------
 const A = {
@@ -102,7 +114,7 @@ export const strength = {
 
 // ---- weeks ------------------------------------------------------------------------------
 // days: day of week (0 = Sunday) -> session key, null for a walk-only day.
-export const template = { 1: 'strengthA', 2: 'tueRun', 3: 'strengthB', 4: 'cricketTraining', 5: 'engine', 6: 'cricketGame', 0: 'stretch' };
+export const template = { 1: 'strengthA', 2: 'homeCardio', 3: 'strengthB', 4: 'cricketTraining', 5: 'engine', 6: 'cricketGame', 0: 'stretch' };
 const START = '2026-12-28';
 const EFFORT = {
   easy: 'Effort 5 - 6: finish feeling like you could do it all again',
@@ -116,35 +128,35 @@ const plan = [
     days: { 1: null, 2: null, 3: null, 4: null, 5: null, 6: 'fullBody', 0: null },
     note: 'Starts Friday 1 January with a 20 - 30 min walk and 10 min of mobility. One light full body session on Saturday. That is all.' },
   { phase: 'Warm-up', p: 'base', rounds: 2, rest: 90, e: 'easy', tue: runWalk(6, 2, 1), eng: fitness(5, 0.5, 1),
-    days: { 1: 'fullBody', 2: null, 3: 'tueRun', 4: 'cricketTraining', 5: 'stretch', 6: 'cricketGame', 0: null },
+    days: { 1: 'fullBody', 2: null, 3: 'homeCardio', 4: 'cricketTraining', 5: 'stretch', 6: 'cricketGame', 0: null },
     note: 'Cricket is back on Saturday 9 January. Walk 20 - 30 min most days and keep everything easy.' },
-  { phase: 'Warm-up', p: 'base', rounds: 2, rest: 90, e: 'easy', tue: runWalk(5, 3, 1), sun: runWalk(5, 3, 1), eng: fitness(5, 0.5, 1), check: true,
-    days: { 1: 'strengthA', 2: 'cricketT20', 3: null, 4: 'cricketTraining', 5: 'strengthB', 6: 'cricketGame', 0: 'sunRun' },
+  { phase: 'Warm-up', p: 'base', rounds: 2, rest: 90, e: 'easy', tue: runWalk(5, 3, 1), eng: fitness(5, 0.5, 1), check: true,
+    days: { 1: 'strengthA', 2: 'cricketT20', 3: null, 4: 'cricketTraining', 5: 'strengthB', 6: 'cricketGame', 0: 'homeCardio' },
     note: 'T20 on Tuesday 12 January. Sunday is measure-up day: record your starting numbers in the check-in and take a front and side photo.' },
   { phase: 'Base', p: 'base', rounds: 2, rest: 90, tue: runWalk(6, 3, 1), eng: fitness(6, 0.5, 1),
-    note: 'The main block starts. Walk 30 - 40 min each morning, then the session. Show up four times and the week is won.' },
+    note: 'The main block starts. Take the pram out for 30 - 40 min each morning, then train at home when the baby naps. Short nap? The 15 min version counts. Show up four times and the week is won.' },
   { phase: 'Base', p: 'base', rounds: 2, rest: 90, tue: runWalk(5, 4, 1), eng: fitness(6, 0.5, 1), days: { 5: 'stretch', 6: 'cricketGame', 0: 'cricketDouble' },
     note: 'T20 double header on Sunday 31 January, so Friday is mobility only. Save the legs.' },
-  { phase: 'Base', p: 'base', rounds: 3, rest: 90, tue: runWalk(3, 7, 1), eng: fitness(6, 0.5, 1), days: { 1: null, 2: 'strengthA', 3: 'strengthB', 5: 'tueRun' },
-    note: 'Monday is a rest day after the double header. Everything shifts by a day, and Friday is an easy run.' },
+  { phase: 'Base', p: 'base', rounds: 3, rest: 90, tue: runWalk(3, 7, 1), eng: fitness(6, 0.5, 1), days: { 1: null, 2: 'strengthA', 3: 'strengthB', 5: 'homeCardio' },
+    note: 'Monday is a rest day after the double header. Everything shifts by a day, and Friday is easy cardio.' },
   { phase: 'Base', p: 'base', rounds: 2, rest: 90, e: 'light', tue: steady(20), eng: fitness(5, 0.5, 1), check: true,
-    note: 'Lighter week. First 20 min run without stopping. Measure up on Sunday.' },
+    note: 'Lighter week. Tuesday is your first 10 min row test, so note the metres. Measure up on Sunday.' },
   { phase: 'Build', p: 'build', rounds: 3, rest: 75, tue: steady(25), eng: fitness(4, 1, 1),
     note: 'Build phase: new exercises, shorter rests, 1 min intervals. Start light on anything new.' },
   { phase: 'Build', p: 'build', rounds: 3, rest: 75, tue: steady(30), eng: fitness(5, 1, 1), note: 'Add a little weight wherever last week felt comfortable.' },
   { phase: 'Build', p: 'build', rounds: 3, rest: 75, tue: steady(35), eng: fitness(5, 1, 1), note: 'The biggest week of this phase. An easier one is next.' },
-  { phase: 'Build', p: 'build', rounds: 2, rest: 90, e: 'light', tue: steady(25), eng: fitness(4, 1, 1), check: true, note: 'Lighter week. Measure up on Sunday and compare your photos.' },
-  { phase: 'Peak', p: 'peak', rounds: 3, rest: 60, tue: steady(30, true), eng: fitness(3, 2, 1), note: 'Peak phase: shortest rests, 2 min intervals, some faster running. Last cricket game of the season on Saturday 20 March.' },
-  { phase: 'Peak', p: 'peak', rounds: 3, rest: 60, tue: tempo(3, 3), eng: fitness(3, 2, 1), note: 'Cricket is done, so Thursday and Saturday are walk days, or a spare day to catch up a missed session. First tempo run. Comfortably hard means you can say a few words, not chat.' },
+  { phase: 'Build', p: 'build', rounds: 2, rest: 90, e: 'light', tue: steady(25), eng: fitness(4, 1, 1), check: true, note: 'Lighter week. Repeat the 10 min row test on Tuesday, then measure up on Sunday and compare your photos.' },
+  { phase: 'Peak', p: 'peak', rounds: 3, rest: 60, tue: steady(30, true), eng: fitness(3, 2, 1), note: 'Peak phase: shortest rests, 2 min intervals, some brisk riding on Tuesday. Last cricket game of the season on Saturday 20 March.' },
+  { phase: 'Peak', p: 'peak', rounds: 3, rest: 60, tue: tempo(3, 3), eng: fitness(3, 2, 1), note: 'Cricket is done, so Thursday and Saturday are walk days, or a spare day to catch up a missed session. On the brisk parts, comfortably hard means you can say a few words, not chat.' },
   { phase: 'Peak', p: 'peak', rounds: 3, rest: 60, tue: tempo(4, 2), eng: fitness(3, 2, 1), note: 'The top of the block. Hold your form and enjoy how fit you feel.' },
   { phase: 'Peak', p: 'peak', rounds: 2, rest: 75, e: 'light', tue: test5k, eng: fitness(4, 0.5, 1), check: true,
-    note: 'Lighter week. 5 km check on Tuesday, then measure up and take photos on Sunday. Three weeks to go after this.' },
+    note: 'Lighter week. 10 min row test on Tuesday, then measure up and take photos on Sunday. Three weeks to go after this.' },
   { phase: 'Finish', p: 'build', rounds: 3, rest: 60, e: 'peak', tue: steady(35, true), eng: fitness(3, 2, 1),
     note: 'The last three weeks before work. The Build exercises are back, so see how much stronger you are than in February.' },
   { phase: 'Finish', p: 'build', rounds: 3, rest: 60, e: 'peak', tue: tempo(4, 2), eng: fitness(4, 2, 1),
     note: 'The last big week. Start testing the times you will train once you are back at work.' },
   { phase: 'Finish', p: 'build', rounds: 2, rest: 75, e: 'light', tue: test5k, eng: fitness(4, 0.5, 1), check: true,
-    note: 'Finish week. 5 km on Tuesday to beat your April time, then final measurements and photos on Sunday. Back to work Monday 3 May in great shape.' },
+    note: 'Finish week. Beat your April metres in the row test on Tuesday, then final measurements and photos on Sunday. Back to work Monday 3 May in great shape.' },
 ];
 // Last cricket game is Sat 20 March 2027 (week 12). After that Thursday and Saturday are walk days.
 const LAST_CRICKET_WEEK = 12;
@@ -157,7 +169,7 @@ const addDays = (iso, n) => {
 export const weeks = plan.map((w, i) => {
   const effort = EFFORT[w.e || w.p];
   return { n: i + 1, start: addDays(START, i * 7), phase: w.phase, rounds: w.rounds, roundRest: w.rest, effort,
-    notes: `${w.note} ${effort}.`, days: { ...(i + 1 > LAST_CRICKET_WEEK ? noCricket : {}), ...(w.days || {}) }, tue: w.tue, ...(w.sun ? { sun: w.sun } : {}), engine: w.eng, check: !!w.check,
+    notes: `${w.note} ${effort}.`, days: { ...(i + 1 > LAST_CRICKET_WEEK ? noCricket : {}), ...(w.days || {}) }, tue: w.tue, cardio: CARDIO[i], engine: w.eng, check: !!w.check,
     ex: { strengthA: A[w.p], strengthB: B[w.p] } };
 });
 export const phases = [
@@ -198,6 +210,27 @@ export function endCricket(s) {
   }
 }
 
+// v8: no planned runs (home with the baby). Easy cardio takes their place and the runs become an optional swap.
+export function homeCardio(s) {
+  if (s.pendingBlock || s.settings.startDate !== START) return;
+  const swap = (o) => { for (const k of Object.keys(o || {})) if (o[k] === 'tueRun' || o[k] === 'sunRun') o[k] = 'homeCardio'; };
+  swap(s.program.template);
+  s.program.weeks.forEach((w, i) => {
+    swap(w.days);
+    if (!weeks[i]) return;
+    w.cardio = structuredClone(weeks[i].cardio);
+    if (/\brun\b|running|5 km|tempo|^The main block starts|compare your photos/i.test(w.notes)) w.notes = weeks[i].notes;
+  });
+  const reKey = (id) => id.replace(/:(tueRun|sunRun)$/, ':homeCardio');
+  for (const k of ['moves', 'skips']) s[k] = Object.fromEntries(Object.entries(s[k] || {}).map(([id, v]) => [reKey(id), v]));
+  for (const a of s.activities) if (a.planId && a.planId.slice(0, 10) >= START) a.planId = reKey(a.planId);
+  trainingDayText(s);
+}
+// The food guide talked about run days.
+function trainingDayText(s) {
+  s.nutrition = JSON.parse(JSON.stringify(s.nutrition).replace(/on run days/g, 'on training days').replace(/Run days( \(Tuesday and Sunday\))?:/g, 'Training days:'));
+}
+
 // Move a stored app over to this block. Logs, daily ticks and weigh-ins are left alone; the old plan is archived.
 export function applyBlock(s) {
   const st = s.settings;
@@ -225,5 +258,6 @@ export function applyBlock(s) {
   s.skips = {};
   s.checkins = {};
   delete s.pendingBlock;
+  trainingDayText(s);
   return s;
 }

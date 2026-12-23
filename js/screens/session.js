@@ -207,8 +207,8 @@ function readRun(f, ctx) {
 function cardioForm(ctx) {
   const { act } = ctx;
   const floatInfo = ctx.key === 'floating' ? card(`<p>${U.esc(state.program.floating.options)}</p><a class="btn btn-block" href="#/day/${ctx.date}">Mobility flow for today</a>`, 'card-quiet') : '';
-  return floatInfo + card(`<h3>${ctx.key === 'engine' ? 'Log the session' : 'Log easy cardio'}</h3>
-    ${field('Machine', `<select name="machine">${['BikeErg', 'RowErg', 'RowErg and BikeErg', 'Walk', 'Other'].map((m) => `<option ${(act?.machine || (ctx.key === 'engine' ? 'RowErg and BikeErg' : '')) === m ? 'selected' : ''}>${m}</option>`).join('')}</select>`)}
+  return floatInfo + card(`<h3>${['engine', 'homeCardio'].includes(ctx.key) ? 'Log the session' : 'Log easy cardio'}</h3>
+    ${field('Machine', `<select name="machine">${['BikeErg', 'RowErg', 'RowErg and BikeErg', 'Walk', 'Other'].map((m) => `<option ${(act?.machine || (['engine', 'homeCardio'].includes(ctx.key) ? 'RowErg and BikeErg' : '')) === m ? 'selected' : ''}>${m}</option>`).join('')}</select>`)}
     <div class="row2">
       ${field('Minutes', `<input name="durationMin" type="number" inputmode="numeric" value="${act?.durationSec ? Math.round(act.durationSec / 60) : ui.timerResult && ctx.item && ui.timerResult.planId === ctx.item.id ? Math.round(ui.timerResult.sec / 60) || '' : ''}" placeholder="20">`)}
       ${field('Distance (m)', `<input name="distanceM" type="number" inputmode="numeric" value="${act?.distanceM ?? ''}">`)}
@@ -218,7 +218,7 @@ function cardioForm(ctx) {
     ${field('Notes', `<textarea name="notes" rows="2">${U.esc(act?.notes || '')}</textarea>`)}`);
 }
 const readCardio = (f, ctx) => ({
-  type: 'cardio', title: ctx.key === 'engine' ? 'Fitness - rower and bike' : `${f.machine}${ctx.key === 'floating' ? ' (floating day)' : ''}`, sessionKey: ctx.key, machine: f.machine,
+  type: 'cardio', title: ctx.key === 'engine' ? 'Fitness - rower and bike' : ctx.key === 'homeCardio' ? `${ctx.info.title} - bike and rower` : `${f.machine}${ctx.key === 'floating' ? ' (floating day)' : ''}`, sessionKey: ctx.key, machine: f.machine,
   durationSec: f.durationMin ? U.num(f.durationMin) * 60 : null, distanceM: U.num(f.distanceM), avgHr: U.num(f.avgHr), felt: U.num(f.felt), notes: f.notes || '',
 });
 
@@ -330,10 +330,12 @@ function previewSections(item, info) {
     const r = info.run || info.flow;
     const parts = r.segments.map((sg) => {
       if (sg.x) return tl(null, `<span class="x">${sg.x}x</span> ${sg.items.map((it) => `${U.esc(it.l)} ${mmss(it.s)}`).join(' / ')}`, sg.dropLast ? 'Last recovery skipped' : '', { k: 'run' });
-      return tl(info.flow ? P.imgFor(sg.l) : null, U.esc(sg.l.replace(/ - tap Next when done/i, '')), sg.s ? '' : 'Tap Next when you get there', { k: sg.k || 'run', end: len(sg.s) });
+      return tl(info.flow ? P.imgFor(sg.l) || P.typeImg(/row/i.test(sg.l) ? 'row' : 'bike') : null, U.esc(sg.l.replace(/ - tap Next when done/i, '')), sg.s ? '' : 'Tap Next when you get there', { k: sg.k || 'run', end: len(sg.s) });
     }).join('');
     if (info.type === 'engine') return `<div class="sp-kick">The plan</div><ol class="sp-plan">${stage('hard', 'The session', `${r.minutes} min`)}${parts}</ol>`
-      + coach('Easy on the legs', `Hard means breathing heavily but in control. Keep the easy parts very easy.${P.itemsOn(U.addDays(item.date, 1)).some((i) => P.isCricket(i.key)) ? ' There is a game tomorrow.' : ''}`);
+      + (r.test ? coach('Row test', 'Start a touch slower than you want to, then build. Note the metres from the rower at the end of the 10 min and add them to your check-in.')
+        : item.key === 'homeCardio' ? coach('Keep it easy', 'You should be able to chat the whole way, except on any brisk parts. Baby needs you? Pause the timer, or stop and log what you did.')
+        : coach('Easy on the legs', `Hard means breathing heavily but in control. Keep the easy parts very easy.${P.itemsOn(U.addDays(item.date, 1)).some((i) => P.isCricket(i.key)) ? ' There is a game tomorrow.' : ''}`));
     const s2 = state.settings;
     return `<div class="sp-kick">The plan</div><ol class="sp-plan">${stage('easy', 'The run', `${r.minutes} min`)}${parts}</ol>`
       + coach('Keep it easy', `Heart rate under ${s2.hrCapLow} - ${s2.hrCapHigh} (about ${s2.easyPace}). Walking to stay under it is fine.${r.kind === 'tempo' ? ` Tempo = comfortably hard, about ${s2.tempoPace}.` : ''}`);
@@ -349,14 +351,18 @@ const AI = {
 };
 const ai = (k) => `<i><svg viewBox="0 0 24 24" aria-hidden="true">${AI[k]}</svg></i>`;
 
-export function renderSession(planId) {
+export function renderSession(planId, mode) {
   const item = P.findItem(planId);
   if (!item.week) return { title: 'Session', html: '<p>Session not found.</p>' };
-  const info = P.sessionInfo(item.key, item.week);
+  let info = P.sessionInfo(item.key, item.week);
   const act = P.activityFor(planId);
+  // Easy cardio can be swapped for that week's run. It ticks the same session off.
+  const option = P.runOption(item);
+  const asRun = option && (act ? act.type === 'run' : mode === 'run');
+  if (asRun) info = { type: 'run', title: 'Optional run', subtitle: option.title, minutes: option.minutes, run: option };
   const status = P.statusOf(item);
   const type = info.type === 'floating' ? 'floating' : info.type;
-  const ctx = { item, info, act, n: item.week, date: item.date, key: item.key, type, preview: true };
+  const ctx = { item, info, act, n: item.week, date: item.date, key: asRun ? 'tueRun' : item.key, type, preview: true };
   const w = P.week(item.week) || {};
   const canMove = P.isCore(item.key) && status !== 'done' && !item.extra;
   const chips = [
@@ -366,11 +372,11 @@ export function renderSession(planId) {
   ].join('');
   const best = info.type === 'strength' ? P.guidedOptions(item.key, item.week, item.date).best : null;
   const mins = best ? best.min : info.type === 'stretch' ? P.mobilityRoutine(item.date).minutes : info.minutes;
-  const gear = info.type === 'strength' ? (info.def.gear || (item.key === 'strengthA' ? 'Dumbbells - Bench - BikeErg' : 'Dumbbells - Bench - Bands - RowErg')) : info.type === 'engine' ? 'RowErg - BikeErg - Mat' : info.subtitle;
+  const gear = info.type === 'strength' ? (info.def.gear || (item.key === 'strengthA' ? 'Dumbbells - Bench - BikeErg' : 'Dumbbells - Bench - Bands - RowErg')) : info.type === 'engine' ? (item.key === 'homeCardio' ? 'BikeErg - RowErg' : 'RowErg - BikeErg - Mat') : info.subtitle;
   const stats = best
     ? [[mins, 'min'], [best.rounds, 'rounds'], [info.def.exercises.length, 'exercises'], [w.roundRest ?? state.settings.timing.roundRest, 'sec rest']]
     : info.type === 'run' ? [[mins, 'min'], [state.settings.hrCapHigh, 'bpm cap']] : mins ? [[mins, 'min']] : [];
-  let heading = `<div class="sp-hero sp2 s-${info.type}">${heroBg(item)}<div class="hb-shade"></div>
+  let heading = `<div class="sp-hero sp2 s-${info.type}">${asRun ? heroBg({ ...item, key: 'tueRun' }) : heroBg(item)}<div class="hb-shade"></div>
     <div class="sp-in">${chips ? `<div class="tags">${chips}</div>` : ''}
       <div class="sp-when"><b>${item.extra ? 'Trial' : `Week ${item.week}`}</b>${U.dayName(item.date)} ${U.fmtDate(item.date)}</div>
       <div class="disp sp-title">${U.esc(info.title)}</div>
@@ -385,15 +391,18 @@ export function renderSession(planId) {
   heading += movePanel(item);
   if (item.extra?.note) heading += `<div class="note">${U.esc(item.extra.note)}</div>`;
   heading += previewSections(item, info);
+  if (option && status !== 'done') heading += asRun
+    ? `<a class="cta cta-ghost cta-block" href="#/session/${item.id}">Back to ${U.esc(P.sessionInfo(item.key, item.week).title.toLowerCase())}</a>`
+    : `<section class="card run-opt"><h3>Optional: run instead</h3><p>Someone home with the baby? Swap this for a run: ${U.esc(option.title)}, about ${option.minutes} min. It counts as today's session.</p><a class="btn btn-block" href="#/session/${item.id}/run">See the run</a></section>`;
   if (status !== 'done' && ['strength', 'run', 'engine'].includes(info.type)) {
     let others = '';
     if (info.type === 'strength') {
       const { opts, best } = P.guidedOptions(item.key, item.week, item.date);
       others = opts.filter((o) => o.rounds !== best.rounds || best.compress).map((o) => `<button class="tag tag-btn" data-act="guided" data-key="${item.key}" data-n="${item.week}" data-date="${item.date}" data-r="${o.rounds}" data-c="" data-id="${item.id}" data-hash="#/session/${item.id}">${o.rounds} rounds - ${o.min} min</button>`).join('');
     }
-    others = shortButton(item, 'tag tag-btn') + others;
+    others = (asRun ? '' : shortButton(item, 'tag tag-btn')) + others;
     if (others) heading += `<div class="cta-others sp-lengths"><span>Other lengths</span>${others}</div>`;
-    heading += `<div class="cta-dock">${primaryAction(item, status, 'cta cta-block')}</div>`;
+    heading += `<div class="cta-dock">${asRun ? `<button class="cta cta-block" data-act="quick-timer" data-run="1" data-id="${item.id}">Start run</button>` : primaryAction(item, status, 'cta cta-block')}</div>`;
   }
   if (type === 'stretch') return { title: info.title, html: heading + `<div class="sp-kick">The stretches</div><ol class="sp-plan">${P.mobilityRoutine(item.date).drills.map((m) => tl(P.imgFor(m.name), U.esc(m.name), U.esc(m.cue || ''), { k: 'cool', end: `<em class="t">${m.sides === 2 ? '2 x ' : ''}${m.hold} sec</em>` })).join('')}</ol><div class="cta-dock">${primaryAction(item, status === 'done' ? 'optional' : status, 'cta cta-block')}</div>` };
   if (type === 'floating') {

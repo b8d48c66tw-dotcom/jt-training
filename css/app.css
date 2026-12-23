@@ -451,7 +451,7 @@ input.range { padding: 0; min-height: 44px; background: transparent; accent-colo
 .hero2-sub { color: var(--ink-2); font-size: 16px; }
 .hero2-note { color: var(--ink-2); font-size: 14px; margin-top: 8px; background: rgba(255, 255, 255, .08); border-radius: 12px; padding: 8px 10px; }
 .hero2 .cta { margin-top: 14px; width: 100%; }
-.hero2-links { display: flex; justify-content: center; gap: 22px; margin-top: 10px; }
+.hero2-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; margin-top: 10px; }
 .hero2-links a, .hero2-links button { background: none; border: 0; color: var(--ink-2); font: inherit; font-weight: 700; font-size: 15px; text-decoration: none; padding: 8px 4px; cursor: pointer; }
 .move-panel { margin-top: -4px; }
 

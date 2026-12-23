@@ -4,7 +4,7 @@ import * as U from './util.js';
 import { flatten, totalSec } from './timer.js';
 import { ILL, STUDIO } from './media.js';
 
-export const CORE = ['strengthA', 'strengthB', 'fullBody', 'tueRun', 'sunRun', 'engine'];
+export const CORE = ['strengthA', 'strengthB', 'fullBody', 'tueRun', 'sunRun', 'engine', 'homeCardio'];
 export const isCore = (k) => CORE.includes(k);
 export const isCricket = (k) => /^cricket/.test(k);
 export const isOptional = (k) => k === 'floating' || k === 'stretch';
@@ -136,6 +136,8 @@ export function sessionInfo(key, n) {
       const def = { ...s, exercises: w.ex?.[key] || s.exercises };
       return { type: 'strength', title: s.title, subtitle: s.subtitle, minutes: s.minutes, rounds: w.rounds, finisher: (key === 'strengthA' ? w.finA : key === 'strengthB' ? w.finB : null) || null, def };
     }
+    case 'homeCardio':
+      return { type: 'engine', title: w.cardio?.test ? 'Row test' : 'Easy cardio', subtitle: w.cardio?.title || 'Easy bike and row', minutes: w.cardio?.minutes, flow: w.cardio };
     case 'engine':
       return { type: 'engine', title: 'Fitness', subtitle: w.engine?.title || 'Row, bike, core and stretch', minutes: w.engine?.minutes, flow: w.engine };
     case 'stretch':
@@ -491,6 +493,9 @@ export function flowSegments(segments) {
 }
 const sg = (l, s, k) => ({ l, s, k });
 export const SHORT_RUN = [sg('Brisk walk warm-up', 120, 'warm'), { x: 4, items: [sg('Run easy', 120, 'run'), sg('Walk', 45, 'walk')] }, sg('Walk cool-down', 120, 'cool')];
+export const SHORT_CARDIO = [sg('Easy BikeErg', 420, 'easy'), sg('Easy row', 300, 'easy'), sg('Easy spin', 180, 'easy')];
+// The optional run that can replace easy cardio in a week.
+export const runOption = (item) => (item.key === 'homeCardio' ? week(item.week)?.tue || null : null);
 export const SHORT_ENGINE = [sg('Easy row', 120, 'warm'), { x: 5, items: [sg('Row hard', 30, 'hard'), sg('Row easy', 60, 'easy')] },
   sg('Dead bug', 45, 'hold'), sg('Side plank', 45, 'hold'), sg('Plank shoulder taps', 45, 'hold'), sg('Kneeling hip flexor stretch', 60, 'cool'), sg("Child's pose", 60, 'cool')];
 

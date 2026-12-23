@@ -23,7 +23,7 @@ export function primaryAction(item, status, cls = 'cta') {
 export function shortButton(item, cls = '') {
   const type = P.sessionInfo(item.key, item.week).type;
   if (type === 'strength') return `<button class="${cls}" data-act="guided" data-short="1" data-key="${item.key}" data-n="${item.week}" data-date="${item.date}" data-r="1" data-c="" data-id="${item.id}" data-hash="#/session/${item.id}">15 min version</button>`;
-  if (type === 'run' || type === 'engine') return `<button class="${cls}" data-act="quick-timer" data-short="1" data-id="${item.id}">15 min version</button>`;
+  if (type === 'run' || type === 'engine') return `<button class="${cls}" data-act="quick-timer" data-short="1" data-id="${item.id}">${P.runOption(item) && !cls ? '15 min' : '15 min version'}</button>`;
   return '';
 }
 
@@ -79,7 +79,7 @@ export function sessionCard(item, t) {
       ${meta.length ? `<div class="td-meta">${meta.map(([ic, t]) => `<span>${TI[ic]}${t}</span>`).join('')}</div>` : ''}
       ${item.extra?.note ? `<div class="hero2-note">${U.esc(item.extra.note)}</div>` : ''}
       ${primaryAction(item, status)}
-      <div class="hero2-links"><a href="#/session/${item.id}">Details</a>${canMove ? `<button data-act="move-open" data-id="${item.id}">Move</button>` : ''}${status !== 'done' && P.isCore(item.key) ? shortButton(item) : ''}${status === 'skipped' ? `<button data-act="unskip" data-id="${item.id}">Undo skip</button>` : ''}</div>
+      <div class="hero2-links"><a href="#/session/${item.id}">Details</a>${canMove ? `<button data-act="move-open" data-id="${item.id}">Move</button>` : ''}${status !== 'done' && P.isCore(item.key) ? shortButton(item) : ''}${status !== 'done' && P.runOption(item) ? `<a href="#/session/${item.id}/run">Run instead</a>` : ''}${status === 'skipped' ? `<button data-act="unskip" data-id="${item.id}">Undo skip</button>` : ''}</div>
     </div>
   </div>${movePanel(item)}`;
 }
@@ -107,7 +107,14 @@ on('quick-timer', (el) => {
   const item = P.findItem(el.dataset.id);
   const info = P.sessionInfo(item.key, item.week);
   const short = !!el.dataset.short;
-  if (info.type === 'engine') return openTimer({ title: short ? 'Fitness - 15 min version' : 'Fitness', segments: P.flowSegments(short ? P.SHORT_ENGINE : info.flow.segments), planId: item.id, onDoneHash: `#/session/${item.id}`, meta: { engine: true, date: item.date } });
+  const run = el.dataset.run ? P.runOption(item) : null;
+  if (run) return openTimer({ title: run.title, segments: run.segments, planId: item.id, onDoneHash: `#/session/${item.id}/run`, photo: 'run' });
+  if (info.type === 'engine') {
+    const home = item.key === 'homeCardio';
+    const name = short && home ? 'Easy cardio' : info.title;
+    const segs = !short ? info.flow.segments : home ? P.SHORT_CARDIO : P.SHORT_ENGINE;
+    return openTimer({ title: short ? `${name} - 15 min version` : name, segments: P.flowSegments(segs), planId: item.id, onDoneHash: `#/session/${item.id}`, meta: { engine: true, key: item.key, logTitle: home ? `${name} - bike and rower` : null, date: item.date } });
+  }
   openTimer({ title: short ? '4 x (2 min run / 45 sec walk)' : info.run.title, segments: short ? P.SHORT_RUN : info.run.segments, planId: item.id, onDoneHash: `#/session/${item.id}`, photo: 'run' });
 });
 

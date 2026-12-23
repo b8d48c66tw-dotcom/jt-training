@@ -56,7 +56,7 @@ function weightSection() {
 
 on('km-range', (el) => { ui.kmRange = el.dataset.r; rerender(); });
 function kmSection() {
-  const range = ui.kmRange || 'program';
+  const range = ui.kmRange || 'year';
   let bars = [];
   if (range === 'program') {
     for (let n = 1; n <= P.weekCount(); n++) {
@@ -221,7 +221,7 @@ export function renderProgress() {
   const s = state.settings;
   const cw = P.currentWeek();
   let html = goalHero() + streakTiles() + journalPreview();
-  html += `<div class="prog-page">${weightSection()}${kmSection()}${paceSection()}${strengthSection()}</div>`;
+  html += `<div class="prog-page">${weightSection()}${strengthSection()}${kmSection()}${paceSection()}</div>`;
   html += `<div class="sec-h"><span>Weekly check-ins</span><small>Review each week</small></div>
     <div class="ci-row">${Array.from({ length: P.weekCount() }, (_, i) => {
       const n = i + 1;
@@ -253,14 +253,16 @@ const MEASURES = [
   ['plank', 'Plank', 'sec', 'Stop when the hips drop', 1],
   ['reach', 'Toe reach', 'cm', 'Past the toes is plus, short is minus', 1],
 ];
+const ROW = ['row10', '10 min row', 'm', 'Metres from the row test', 1];
 function measureCard(n) {
+  const list = P.week(n).cardio?.test ? [...MEASURES, ROW] : MEASURES;
   const cur = state.checkins[n]?.m || {};
   let prev = null;
   for (let k = n - 1; k >= 1 && !prev; k--) if (state.checkins[k]?.m && Object.values(state.checkins[k].m).some((v) => v != null)) prev = state.checkins[k].m;
-  return `<div class="pw-kick">Measure up</div>` + card(`<div class="ms-grid">${MEASURES.map(([k, l, u, tip, dir]) => {
+  return `<div class="pw-kick">Measure up</div>` + card(`<div class="ms-grid">${list.map(([k, l, u, tip, dir]) => {
     const diff = cur[k] != null && prev?.[k] != null ? U.round1(cur[k] - prev[k]) : null;
     const cls = diff == null || diff === 0 ? '' : diff * dir > 0 ? 'up' : 'dn';
-    return `<label class="ms"><span>${l} <small>${u}</small></span><input type="number" inputmode="decimal" step="0.5" data-change="measure" data-n="${n}" data-k="${k}" value="${cur[k] ?? ''}" placeholder="${prev?.[k] ?? '-'}"><em class="${cls}">${diff != null ? `${diff > 0 ? '+' : ''}${diff} since last time` : tip}</em></label>`;
+    return `<label class="ms"><span>${l} <small>${u}</small></span><input type="number" inputmode="decimal" step="any" data-change="measure" data-n="${n}" data-k="${k}" value="${cur[k] ?? ''}" placeholder="${prev?.[k] ?? '-'}"><em class="${cls}">${diff != null ? `${diff > 0 ? '+' : ''}${diff} since last time` : tip}</em></label>`;
   }).join('')}</div><p class="muted small">Take a front and side photo too, same spot and same light. Keep them in your phone's photos - the app doesn't store them.</p>`, 'td-card');
 }
 on('measure', (el) => {

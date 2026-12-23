@@ -15,7 +15,7 @@ const routes = {
   today: () => renderToday(),
   day: (d) => renderToday(d),
   week: (n) => renderWeek(n),
-  session: (id) => renderSession(decodeURIComponent(id)),
+  session: (id, mode) => renderSession(decodeURIComponent(id), mode),
   new: (k) => renderNewLog(k),
   activity: (id) => renderActivity(id),
   log: () => renderLog(),
@@ -29,9 +29,9 @@ const routes = {
 const TAB_FOR = { today: 'today', day: 'today', session: 'today', week: 'week', log: 'log', new: 'log', activity: 'log', progress: 'progress', checkin: 'progress', journal: 'progress', food: 'food' };
 
 function render() {
-  const [name, arg] = (location.hash.replace(/^#\/?/, '') || 'today').split('/');
+  const [name, arg, arg2] = (location.hash.replace(/^#\/?/, '') || 'today').split('/');
   const fn = routes[name] || routes.today;
-  const { title, html } = fn(arg);
+  const { title, html } = fn(arg, arg2);
   document.getElementById('title').textContent = title;
   const view = document.getElementById('view');
   view.innerHTML = html;

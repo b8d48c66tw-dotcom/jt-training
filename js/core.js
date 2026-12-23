@@ -126,7 +126,7 @@ export function openTimer({ title, segments, planId = null, onDoneHash = null, s
   const name = title.replace(/ - \d+ rounds?$/, '');
   const rounds = segs.find((sg) => sg.rounds)?.rounds;
   const exCount = new Set(segs.filter((sg) => sg.k === 'work' && sg.ex != null).map((sg) => sg.ex)).size;
-  const kind = meta?.guided ? 'Guided strength' : meta?.mobilityDate ? 'Mobility' : photo === 'run' ? 'Run' : meta?.engine ? 'Fitness' : fallback ? 'Finisher' : 'Session';
+  const kind = meta?.guided ? 'Guided strength' : meta?.mobilityDate ? 'Mobility' : photo === 'run' ? 'Run' : meta?.engine ? (meta.key === 'homeCardio' ? 'Cardio' : 'Fitness') : fallback ? 'Finisher' : 'Session';
   const date = meta?.date || meta?.mobilityDate || (planId ? planId.slice(0, 10) : null);
   const stats = [
     [total ? Math.round(total / 60) : '-', total ? `min${hasOpen ? ' +' : ''}` : 'open'],
@@ -426,7 +426,7 @@ on('done-save', () => {
 // Fitness sessions save in one tap: time only, details can be added later.
 on('done-engine', () => {
   state.activities.push({
-    id: U.uid(), date: active.meta.date, type: 'cardio', title: 'Fitness - rower and bike', sessionKey: 'engine', planId: active.planId,
+    id: U.uid(), date: active.meta.date, type: 'cardio', title: active.meta.logTitle || 'Fitness - rower and bike', sessionKey: active.meta.key || 'engine', planId: active.planId,
     machine: 'RowErg and BikeErg', durationSec: active.engineSec, distanceM: null, avgHr: null, felt: null, notes: '', source: 'manual', externalId: null, created: new Date().toISOString(),
   });
   if (active.planId) delete state.skips[active.planId];

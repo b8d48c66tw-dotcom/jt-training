@@ -161,7 +161,7 @@ export function renderSettings() {
     ${row('#/edit/equipment', 'gym', 'teal', 'Equipment', `${P2.equipment.length} items`)}
     ${row('#/edit/exercises', 'swap', 'blue', 'Exercises and swaps', `${P2.exercises.length} exercises`)}
     ${row('#/edit/strength', 'list', 'violet', 'Strength sessions', 'Order, warm-ups, format')}
-    ${row('#/edit/weeks', 'calendar', 'orange', 'Weeks, runs, fitness', `${P2.weeks.length} weeks`)}
+    ${row('#/edit/weeks', 'calendar', 'orange', 'Weeks, cardio, fitness', `${P2.weeks.length} weeks`)}
     ${row('#/edit/mobility', 'stretch', 'teal', 'Mobility drills', `${P2.mobility.length} drills`)}
     ${row('#/edit/nutrition', 'food', 'orange', 'Nutrition options', 'Meals and guides')}
     ${row('#/edit/advanced', 'code', 'grey', 'Advanced', 'Edit the raw data')}
@@ -312,14 +312,17 @@ const SECTIONS = {
       { key: `program.strength.${k}.format`, label: 'Format', type: 'textarea' },
       { key: `program.strength.${k}.exercises`, label: 'Exercise IDs in order (weeks can override these)', type: 'lines' },
     ] })) },
-  weeks: { title: 'Weeks, runs, fitness', note: () => 'Timer steps: {"l": label, "s": seconds (0 = tap Next), "k": run | walk | tempo | jog | hard | easy | rest | warm | cool}. Repeat: {"x": rounds, "items": [...], "dropLast": true}.',
+  weeks: { title: 'Weeks, cardio, fitness', note: () => 'Timer steps: {"l": label, "s": seconds (0 = tap Next), "k": run | walk | tempo | jog | hard | easy | rest | warm | cool}. Repeat: {"x": rounds, "items": [...], "dropLast": true}.',
     blocks: [{ list: 'program.weeks', fixed: true, itemTitle: (w) => `Week ${w.n} - ${w.phase}`, fields: [
       { key: 'phase', label: 'Phase', type: 'text', half: true },
       { key: 'rounds', label: 'Strength rounds', type: 'num', half: true },
       { key: 'roundRest', label: 'Rest between rounds (sec)', type: 'num', half: true },
       { key: 'effort', label: 'Effort target', type: 'text', half: true },
       { key: 'notes', label: 'Week notes', type: 'textarea' },
-      ...runFields('tue', 'Run'),
+      { key: 'cardio.title', label: 'Easy cardio: title', type: 'text' },
+      { key: 'cardio.minutes', label: 'Easy cardio: about (min)', type: 'num' },
+      { key: 'cardio.segments', label: 'Easy cardio: timer steps (JSON)', type: 'json' },
+      ...runFields('tue', 'Optional run'),
       { key: 'engine.title', label: 'Fitness session: title', type: 'text' },
       { key: 'engine.minutes', label: 'Fitness: about (min)', type: 'num' },
       { key: 'engine.segments', label: 'Fitness: timer steps (JSON)', type: 'json' },

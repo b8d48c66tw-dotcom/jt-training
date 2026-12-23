@@ -19,7 +19,7 @@ export function sessionVisual(item) {
     const img = first ? P.imgFor(P.exerciseForWeek(first, item.week).name) : null;
     if (img) return { key: img, photo: P.imgSrc(img, 1), ill: P.isIll(img), type: 'strength' };
   }
-  const other = info.type === 'run' ? P.typeImg('run') : info.type === 'engine' ? P.typeImg('row') : info.type === 'stretch' ? P.imgFor("World's greatest stretch") : null;
+  const other = info.type === 'run' ? P.typeImg('run') : info.type === 'engine' ? P.typeImg(item.key === 'homeCardio' && !info.flow?.test ? 'bike' : 'row') : info.type === 'stretch' ? P.imgFor("World's greatest stretch") : null;
   if (other) return { key: other, photo: P.imgSrc(other), ill: P.isIll(other), type: info.type };
   return { photo: null, type: info.type === 'other' ? 'floating' : info.type };
 }
