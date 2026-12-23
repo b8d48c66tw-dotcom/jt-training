@@ -75,7 +75,7 @@ export function renderFood() {
   const N = state.nutrition;
   const score = nutritionScore(U.today());
   let html = pageHero({ kick: 'Protein first', title: 'Food', sub: 'A flexible framework, not a fixed meal plan.', cls: 'pg-food',
-    side: `<div class="pg-ring">${rings([{ pct: score / NUTRITION_ITEMS.length, color: '#38bdf8' }], `${score}/${NUTRITION_ITEMS.length}`, '', 104)}<small>today</small></div>` });
+    side: `<div class="pg-ring">${rings([{ pct: score / NUTRITION_ITEMS.length, color: '#ff9248' }], `${score}/${NUTRITION_ITEMS.length}`, '', 104)}<small>today</small></div>` });
   html += targets();
   html += nutritionCard(U.today());
   html += typicalDay();

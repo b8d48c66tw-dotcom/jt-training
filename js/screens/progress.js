@@ -163,7 +163,7 @@ function goalHero() {
   return pageHero({
     kick: `Week ${cw} of ${P.weekCount()} - ${U.esc(P.week(cw).phase)}`, title: 'Progress', cls: 'pg-prog',
     sub: avg != null ? `${U.round1(lost).toFixed(1)} kg down - ${U.round1(Math.max(0, avg - s.goalWeight)).toFixed(1)} to go` : `${s.startWeight} kg to ${s.goalWeight} kg by ${U.fmtDate(s.goalDate)}`,
-    side: `<div class="pg-ring">${rings([{ pct, color: '#5eead4' }], `${Math.round(pct * 100)}%`, '', 104)}<small>of goal</small></div>`,
+    side: `<div class="pg-ring">${rings([{ pct, color: '#ffb23f' }], `${Math.round(pct * 100)}%`, '', 104)}<small>of goal</small></div>`,
     stats: [[avg != null ? U.round1(avg).toFixed(1) : '-', '7-day avg kg'], [daysLeft, 'days left'], [proj ? U.round1(proj.value).toFixed(1) : '-', `kg on ${U.fmtDate(s.goalDate)}`]],
   });
 }

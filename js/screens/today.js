@@ -263,9 +263,9 @@ export function renderToday(dateParam) {
   const leg = (to, cls, ic, name, val, sub) => `<button class="td-leg ${cls}" data-act="jump" data-to="${to}"><span class="td-ic">${TI[ic]}</span><span><small>${name}</small><b>${val}</b></span><em>${sub}</em></button>`;
   html += `<section class="card td-card td-rings">
     <div class="td-rw">${rings([
-      { pct: d?.weight != null ? 1 : 0, color: '#5eead4' },
-      { pct: food / nFood, color: '#38bdf8' },
-      { pct: d?.mobility ? 1 : 0, color: '#a78bfa' },
+      { pct: d?.weight != null ? 1 : 0, color: '#ffb23f' },
+      { pct: food / nFood, color: '#ff9248' },
+      { pct: d?.mobility ? 1 : 0, color: '#f3e3cb' },
     ], `${closed}/3`, '', 132)}</div>
     <div class="td-legs">
       ${leg('c-weigh', 'ic-w', 'scale', 'Weigh-in', d?.weight != null ? `${d.weight} kg` : 'Not yet', a7 != null ? `${Math.round(wPct)}% to goal` : '')}

@@ -67,7 +67,7 @@ export function barChart(opts) {
   if (!opts.bars.length) return `<div class="chart-empty">${esc(opts.empty || 'No data yet')}</div>`;
   const max = Math.max(...opts.bars.map((b) => b.value), opts.minMax ?? 5);
   const ticks = niceTicks(0, max, 4);
-  const yMax = ticks[ticks.length - 1];
+  const yMax = Math.max(max, ticks[ticks.length - 1]);
   const sy = (v) => H - PAD.b - (v / yMax) * (H - PAD.t - PAD.b);
   const n = opts.bars.length;
   const slot = (W - PAD.l - PAD.r) / n;

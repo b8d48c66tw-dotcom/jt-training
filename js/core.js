@@ -375,7 +375,7 @@ function renderDone(el, v) {
     stats = tile(U.fmtDuration(v.totalElapsed), 'Total time') + tile(streak, 'Week streak');
     ctas = active.onDoneHash ? '<button class="cta cta-block" data-act="timer-log">Log it</button>' : '<button class="cta cta-block" data-act="timer-close">Done</button>';
   }
-  const confetti = Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 360 / 14}deg;--d:${70 + (i % 3) * 18}px;--c:${['#5eead4', '#7dd3fc', '#a78bfa', '#fbbf24'][i % 4]}"></i>`).join('');
+  const confetti = Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 360 / 14}deg;--d:${70 + (i % 3) * 18}px;--c:${['#ffb23f', '#ff9f45', '#f3e3cb', '#ffd58a'][i % 4]}"></i>`).join('');
   el.innerHTML = `
     <div class="dn-hero">
       ${active.bgImg ? `<div class="pl2-photo">${flip(active.bgImg, 'flip-bg')}</div>` : ''}
