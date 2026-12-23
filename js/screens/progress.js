@@ -3,7 +3,7 @@ import { state, saveState } from '../store.js';
 import * as P from '../plan.js';
 import * as U from '../util.js';
 import { on, ui, card, stat, rerender, rings } from '../core.js';
-import { weekStreak, graphic, pic, pageHero } from '../visual.js';
+import { photoBg, weekStreak, graphic, pic, pageHero } from '../visual.js';
 import { lineChart, barChart } from '../charts.js';
 
 const legend = (items) => `<div class="legend">${items.map(([cls, label]) => `<span><i class="sw ${cls}"></i>${U.esc(label)}</span>`).join('')}</div>`;
@@ -240,7 +240,7 @@ export function renderProgress() {
         : `<a class="ci ${n === cw ? 'ci-now' : ''} ${'ph-' + P.week(n).phase.toLowerCase().replace(/\s+/g, '')}" href="#/checkin/${n}"><b>W${n}</b><small>${hasNotes ? '&#10003; Notes' : n === cw ? 'This week' : 'Review'}</small></a>`;
     }).join('')}</div>`;
   const runImg = P.typeImg('run');
-  html += `<div class="hero2 hero2-goal">${runImg ? `<div class="hb-photo${P.isStudio(runImg) ? ' hb-studio' : ''}" style="background-image:url('${P.imgSrc(runImg, 1)}')"></div>` : graphic('run', 'hb-graphic')}<div class="hb-shade"></div><div class="hero2-in">
+  html += `<div class="hero2 hero2-goal">${runImg ? photoBg(runImg) : graphic('run', 'hb-graphic')}<div class="hb-shade"></div><div class="hero2-in">
       <div class="kick">The bigger goal</div>
       <div class="disp hero2-title">${state.pendingBlock ? 'Half marathon<br>sub 6:00/km' : 'Great shape<br>at nearly 40'}</div>
       <div class="hero2-sub">${U.esc(s.longTermGoal)}.</div>

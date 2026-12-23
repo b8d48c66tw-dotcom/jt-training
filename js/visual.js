@@ -19,15 +19,19 @@ export function sessionVisual(item) {
     const img = first ? P.imgFor(P.exerciseForWeek(first, item.week).name) : null;
     if (img) return { key: img, photo: P.imgSrc(img, 1), ill: P.isIll(img), type: 'strength' };
   }
-  const other = info.type === 'run' ? P.typeImg('run') : info.type === 'engine' ? P.typeImg(item.key === 'homeCardio' && !info.flow?.test ? 'bike' : 'row') : info.type === 'stretch' ? P.imgFor("World's greatest stretch") : null;
+  const other = info.type === 'run' ? P.typeImg('run') : info.type === 'engine' ? P.typeImg(item.key === 'homeCardio' && !info.flow?.test ? 'bike' : 'row') : info.type === 'stretch' ? P.imgFor("World's greatest stretch") : info.type === 'cricket' ? P.typeImg(item.key === 'cricketTraining' ? 'cricketTraining' : 'cricket') : null;
   if (other) return { key: other, photo: P.imgSrc(other), ill: P.isIll(other), type: info.type };
   return { photo: null, type: info.type === 'other' ? 'floating' : info.type };
 }
 
 // Full-bleed background layer for heroes.
+export function photoBg(key, frame = 1) {
+  if (P.isStudio(key)) return `<div class="hb-photo hb-studio fit"><img src="${P.imgSrc(key, frame)}" alt="" style="${P.fitVars(key)}"></div>`;
+  return `<div class="hb-photo${P.isIll(key) ? ' hb-ill' : ''}" style="background-image:url('${P.imgSrc(key, frame)}')"></div>`;
+}
 export function heroBg(item) {
   const v = sessionVisual(item);
-  if (v.photo) return `<div class="hb-photo${v.ill ? ' hb-ill' : P.isStudio(v.key) ? ' hb-studio' : ''}" style="background-image:url('${v.photo}')"></div>`;
+  if (v.photo) return photoBg(v.key);
   return `<div class="hb-graphic g-${v.type}">${ICONS[v.type] || ICONS.floating}</div>`;
 }
 
@@ -49,7 +53,7 @@ export function activityThumb(a, cls = 'thumb') {
     if (img) return pic(img, cls);
     return graphic('strength', cls);
   }
-  const ill = a.type === 'run' ? P.typeImg('run') : a.type === 'cardio' ? P.typeImg(/row/i.test(a.title || '') ? 'row' : 'bike') : null;
+  const ill = a.type === 'run' ? P.typeImg('run') : a.type === 'cardio' ? P.typeImg(/row/i.test(a.title || '') ? 'row' : 'bike') : a.type === 'cricket' ? P.typeImg(/training|nets/i.test(a.title || '') ? 'cricketTraining' : 'cricket') : null;
   if (ill) return pic(ill, cls);
   return graphic(a.type === 'run' ? 'run' : a.type === 'cricket' ? 'cricket' : a.type === 'cardio' ? 'floating' : 'rest', cls);
 }

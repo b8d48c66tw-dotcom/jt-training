@@ -2,7 +2,7 @@
 import { state, peekDay } from './store.js';
 import * as U from './util.js';
 import { flatten, totalSec } from './timer.js';
-import { ILL, STUDIO } from './media.js';
+import { ILL, STUDIO, FIT } from './media.js';
 
 export const CORE = ['strengthA', 'strengthB', 'fullBody', 'tueRun', 'sunRun', 'engine', 'homeCardio'];
 export const isCore = (k) => CORE.includes(k);
@@ -391,6 +391,8 @@ export function imgFor(name) {
   return id ? `ex:${id}` : null;
 }
 export const isIll = (key) => !!key && key.startsWith('ill:');
+// Inline style that frames the whole figure of a studio photo (see .fit in app.css).
+export const fitVars = (key) => { const [a, b] = FIT[key.slice(3)] || [0, 1]; return `--t:${a};--b:${b}`; };
 export const isStudio = (key) => !!key && key.startsWith('ai:');
 // Frame 0 is the start position, frame 1 the end position (illustrations with one pose use it for both).
 export function imgSrc(key, frame = 1) {

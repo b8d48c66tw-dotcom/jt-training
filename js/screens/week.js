@@ -2,7 +2,7 @@
 import { state, peekDay } from '../store.js';
 import * as P from '../plan.js';
 import * as U from '../util.js';
-import { thumb, dayState, programGrid } from '../visual.js';
+import { pic, thumb, dayState, programGrid } from '../visual.js';
 import { movePanel } from './today.js';
 
 const svg = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
@@ -80,7 +80,7 @@ export function renderWeek(nParam) {
     const dd = peekDay(d);
     let cards = items.map((i) => sessionCardRow(i, t)).join('');
     if (away) cards += `<div class="pw-rest">${IC.moon}<span><b>${U.esc(P.sessionInfo(away.key, away.week).title)} moved</b><small>Now on ${U.dayName(away.to)}</small></span></div>`;
-    if (!items.length && !away) cards = `<a class="pw-rest" href="#/day/${d}">${IC.walk}<span><b>${state.settings.firstDay && d < state.settings.firstDay ? 'Before the block' : 'Walk day'}</b><small>${state.settings.firstDay && d < state.settings.firstDay ? 'Nothing planned' : 'A walk and some mobility'}</small></span></a>`;
+    if (!items.length && !away) cards = `<a class="pw-rest" href="#/day/${d}">${pic(P.typeImg('walk'), 'thumb pw-th') || IC.walk}<span><b>${state.settings.firstDay && d < state.settings.firstDay ? 'Before the block' : 'Walk day'}</b><small>${state.settings.firstDay && d < state.settings.firstDay ? 'Nothing planned' : 'A walk and some mobility'}</small></span></a>`;
     const habits = `${dd?.weight != null ? `<span>${dd.weight} kg</span>` : ''}${dd?.walk ? '<span>Walk &#10003;</span>' : ''}${dd?.mobility ? '<span class="v">Mobility &#10003;</span>' : ''}${P.nutritionScore(d) ? `<span class="b">Food ${P.nutritionScore(d)}/5</span>` : ''}`;
     html += `<li class="pw-day st-${st}${d === t ? ' is-today' : ''}${d < t ? ' is-past' : ''}">
       <a class="pw-date" href="#/day/${d}"><small>${U.dayShort(d)}</small><b>${st === 'done' || st === 'cricket-done' ? '&#10003;' : U.parse(d).getDate()}</b></a>

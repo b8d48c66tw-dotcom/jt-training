@@ -47,7 +47,7 @@ function quickAdd() {
       ${tile('#/new/run', typePic('run', 'run'), 'Run')}
       ${tile('#/new/strengthA', photo('strengthA'), 'Strength A')}
       ${tile('#/new/strengthB', photo('strengthB'), 'Strength B')}
-      ${tile('#/new/cricket', graphic('cricket', 'qa-pic'), 'Cricket')}
+      ${tile('#/new/cricket', typePic('cricket', 'cricket'), 'Cricket')}
       ${tile('#/new/cardio', typePic('bike', 'floating'), 'Cardio')}
       ${tile('#/new/other', graphic('rest', 'qa-pic'), 'Other')}
     </div>`;

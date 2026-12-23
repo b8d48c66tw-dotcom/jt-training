@@ -91,7 +91,7 @@ export function flip(key, cls = '') {
   if (!key) return '';
   const ill = P.isIll(key) ? ' ill' : P.isStudio(key) ? ' studio' : '';
   const second = P.isStill(key) ? '' : `<img src="${P.imgSrc(key, 1)}" alt="">`;
-  return `<div class="flip ${cls}${ill}" role="img" aria-label="Exercise demonstration"><img src="${P.imgSrc(key, 0)}" alt="">${second}</div>`;
+  return `<div class="flip ${cls}${ill}" role="img" aria-label="Exercise demonstration"><img src="${P.imgSrc(key, 0)}" alt=""${P.isStudio(key) ? ` style="${P.fitVars(key)}"` : ''}>${second}</div>`;
 }
 
 // ---- live player -----------------------------------------------------------------------------------

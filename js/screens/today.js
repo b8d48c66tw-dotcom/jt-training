@@ -3,7 +3,7 @@ import { state, day, peekDay, switchBlock } from '../store.js';
 import * as P from '../plan.js';
 import * as U from '../util.js';
 import { on, ui, card, commit, toast, openTimer, rerender, go } from '../core.js';
-import { heroBg, weekStrip } from '../visual.js';
+import { heroBg, photoBg, weekStrip } from '../visual.js';
 
 // Primary button for a session: guided start, run timer, log cricket or view the log.
 export function primaryAction(item, status, cls = 'cta') {
@@ -311,8 +311,10 @@ export function renderToday(dateParam) {
   let sessions = items.map((i) => sessionCard(i, U.today())).join('');
   if (away) sessions += `<div class="note">${U.esc(P.sessionInfo(away.key, away.week).title)} moved to ${U.dayName(away.to)} ${U.fmtDate(away.to)}</div>`;
   if (!items.length && !away) {
-    sessions = `<div class="hero2 hero2-rest"><div class="hb-graphic g-rest">${restIcon()}</div><div class="hb-shade"></div><div class="hero2-in">
-      <div class="disp hero2-title">${n ? 'Walk day' : t < s.startDate ? 'Get ready' : 'Done'}</div>
+    const first = s.firstDay || s.startDate, wait = U.diffDays(t, first);
+    const restImg = P.typeImg(n && !(s.firstDay && t < s.firstDay) ? 'walk' : 'ready');
+    sessions = `<div class="hero2 ${restImg ? 'td-hero hero2-still' : 'hero2-rest'}">${restImg ? photoBg(restImg) : `<div class="hb-graphic g-rest">${restIcon()}</div>`}<div class="hb-shade"></div><div class="hero2-in">
+      <div class="disp hero2-title">${n ? 'Walk day' : t < s.startDate ? (wait > 0 ? `${wait} ${wait === 1 ? 'day' : 'days'} to go` : 'Get ready') : 'Done'}</div>
       <div class="hero2-sub">${n ? (s.firstDay && t < s.firstDay ? `Nothing planned yet. The lead-in starts ${U.dayName(s.firstDay)} ${U.fmtDate(s.firstDay)}.` : 'No session today. Get your walk in and do a few minutes of mobility.') : t < s.startDate ? `The new block starts ${U.dayName(s.firstDay || s.startDate)} ${U.fmtDate(s.firstDay || s.startDate)}. Your daily ticks count from today.` : `The program finished on ${U.fmtDate(s.endDate)}.`}</div>
     </div></div>`;
   }

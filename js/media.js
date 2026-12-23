@@ -89,5 +89,19 @@ export const STUDIO = {
   'Open book thoracic rotation': 'openbook', 'Open book': 'openbook', 'Band shoulder dislocates': 'dislocates', 'Band dislocates': 'dislocates',
   'Easy BikeErg': 'bike', 'Bodyweight squats': 'bwsquat', "World's greatest stretch": 'wgs', 'Glute bridges': 'bridge', 'Calf raises': 'calf',
   'Leg swings': 'legswing', 'Easy row': 'rower', 'Band pull-aparts': 'pullapart', 'Inchworms': 'inchworm', 'Easy push-ups': 'pushup',
-  _run: 'run', _walk: 'run', _bike: 'bike', _row: 'rower',
+  _run: 'run', _walk: 'walk', _cricket: 'cricket', _cricketTraining: 'cricketTraining', _ready: 'farmer', _bike: 'bike', _row: 'rower',
+};
+
+// Where the person sits in each studio photo (top and bottom, as a share of the height), so the whole figure is always framed.
+export const FIT = {
+  cricket: [0.14, 0.88], cricketTraining: [0, 0.94], walk: [0.06, 0.92],
+  bbrdl: [0.1, 0.93], bench: [0.23, 0.84], bike: [0.09, 0.93], birddog: [0.33, 0.76], boxsquat: [0.2, 0.91], bridge: [0.4, 0.77],
+  bwsquat: [0.12, 0.88], calf: [0.03, 0.93], calfstretch: [0.12, 0.92], catcow: [0.3, 0.82], child: [0.37, 0.68], chop: [0.1, 0.91],
+  couch: [0.22, 0.88], csrow: [0.16, 0.85], deadbug: [0.32, 0.74], declinepush: [0.45, 0.79], dislocates: [0.05, 0.97], doorway: [0.02, 0.93],
+  facepull: [0.1, 0.97], farmer: [0.04, 0.94], goblet: [0.12, 0.94], hamstring: [0.23, 0.8], hipflexor: [0.18, 0.86], hipthrust: [0.31, 0.82],
+  hkpress: [0.03, 0.91], hollow: [0.39, 0.69], inchworm: [0.3, 0.82], incline: [0.11, 0.92], invrow: [0.02, 0.87], landmine: [0.1, 0.89],
+  legswing: [0.12, 0.92], lunge: [0.2, 0.91], ninety: [0.19, 0.85], openbook: [0.15, 0.81], pallof: [0.1, 0.95], press: [0.01, 0.99],
+  pullapart: [0.04, 0.96], pushup: [0.5, 0.78], rdl: [0.1, 0.93], row: [0.14, 0.93], rower: [0.25, 0.81], run: [0.1, 0.93],
+  seatcalf: [0.1, 0.91], sideplank: [0.32, 0.77], slbridge: [0.38, 0.76], slcalf: [0.04, 0.94], slrdl: [0.21, 0.86], splitsquat: [0.15, 0.89],
+  stepup: [0.01, 0.95], suitcase: [0.06, 0.96], taps: [0.24, 0.83], thread: [0.41, 0.86], wgs: [0.04, 0.93], ytraise: [0.37, 0.66],
 };
