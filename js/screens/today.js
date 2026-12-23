@@ -255,7 +255,7 @@ on('toggle-walk', (el) => { const d = day(el.dataset.date); d.walk = !d.walk; co
 function nextBlockCard() {
   if (!state.pendingBlock) return '';
   return `<section class="card next-block"><small>Up next</small><b class="disp">Your new block is ready</b>
-    <p>Easy lead-in from Friday 1 January, then 12 weeks from Monday 18 January. The app switches over by itself on 1 January.</p>
+    <p>Easy lead-in from Friday 1 January, then 15 weeks from Monday 18 January to Sunday 2 May. The app switches over by itself on 1 January.</p>
     <button class="btn btn-block" data-act="start-block">Switch now and look around</button></section>`;
 }
 on('start-block', () => {

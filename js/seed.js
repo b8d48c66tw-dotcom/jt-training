@@ -5,7 +5,7 @@
 
 import { applyBlock } from './block2.js';
 
-export const SEED_VERSION = 5;
+export const SEED_VERSION = 6;
 
 // ---- helpers for building interval segments -------------------------------
 // Segment: { l: label, s: seconds (0 = open-ended, tap Next when done), k: kind }

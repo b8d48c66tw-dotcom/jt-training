@@ -1,4 +1,4 @@
-// Block 2: lead-in from Fri 1 January 2027, then 12 weeks from Mon 18 January to Sun 11 April.
+// Block 2: lead-in from Fri 1 January 2027, then 15 weeks from Mon 18 January to Sun 2 May (back at work Mon 3 May).
 // Four main sessions a week (Strength A, run, Strength B, fitness) plus a daily walk, built around cricket.
 
 const seg = (l, min, k) => ({ l, s: Math.round(min * 60), k });
@@ -138,7 +138,13 @@ const plan = [
   { phase: 'Peak', p: 'peak', rounds: 3, rest: 60, tue: tempo(3, 3), eng: fitness(3, 2, 1), note: 'First tempo run. Comfortably hard means you can say a few words, not chat.' },
   { phase: 'Peak', p: 'peak', rounds: 3, rest: 60, tue: tempo(4, 2), eng: fitness(3, 2, 1), note: 'The top of the block. Hold your form and enjoy how fit you feel.' },
   { phase: 'Peak', p: 'peak', rounds: 2, rest: 75, e: 'light', tue: test5k, eng: fitness(4, 0.5, 1), check: true,
-    note: 'Finish week. 5 km check on Tuesday, then final measurements and photos on Sunday.' },
+    note: 'Lighter week. 5 km check on Tuesday, then measure up and take photos on Sunday. Three weeks to go after this.' },
+  { phase: 'Finish', p: 'build', rounds: 3, rest: 60, e: 'peak', tue: steady(35, true), eng: fitness(3, 2, 1),
+    note: 'The last three weeks before work. The Build exercises are back, so see how much stronger you are than in February.' },
+  { phase: 'Finish', p: 'build', rounds: 3, rest: 60, e: 'peak', tue: tempo(4, 2), eng: fitness(4, 2, 1),
+    note: 'The last big week. Start testing the times you will train once you are back at work.' },
+  { phase: 'Finish', p: 'build', rounds: 2, rest: 75, e: 'light', tue: test5k, eng: fitness(4, 0.5, 1), check: true,
+    note: 'Finish week. 5 km on Tuesday to beat your April time, then final measurements and photos on Sunday. Back to work Monday 3 May in great shape.' },
 ];
 const addDays = (iso, n) => {
   const [y, m, d] = iso.split('-').map(Number);
@@ -156,13 +162,25 @@ export const phases = [
   { name: 'Base', weeks: '4 - 7', dates: '18 Jan - 14 Feb' },
   { name: 'Build', weeks: '8 - 11', dates: '15 Feb - 14 Mar' },
   { name: 'Peak', weeks: '12 - 15', dates: '15 Mar - 11 Apr' },
+  { name: 'Finish', weeks: '16 - 18', dates: '12 Apr - 2 May' },
 ];
 
 export const SWITCH_DATE = '2027-01-01'; // the app moves to this block by itself from this day
 export const settings = {
-  startDate: START, firstDay: '2027-01-01', endDate: '2027-04-11', goalDate: '2027-04-11', goalWeight: 82,
+  startDate: START, firstDay: '2027-01-01', endDate: '2027-05-02', goalDate: '2027-05-02', goalWeight: 82,
   longTermGoal: 'Lean, fit, strong and flexible - in great condition for nearly 40',
 };
+
+// v6: three more weeks, to Sun 2 May. For apps already on the shorter version; anything edited by hand is kept.
+export function extendBlock(s) {
+  if (s.pendingBlock || s.settings.startDate !== START || s.program.weeks.length !== 15) return;
+  const w15 = s.program.weeks[14];
+  if (/^Finish week\. 5 km check/.test(w15.notes)) w15.notes = weeks[14].notes;
+  s.program.weeks.push(...structuredClone(weeks.slice(15)));
+  s.program.phases = structuredClone(phases);
+  if (s.settings.endDate === '2027-04-11') s.settings.endDate = settings.endDate;
+  if (s.settings.goalDate === '2027-04-11') s.settings.goalDate = settings.goalDate;
+}
 
 // Move a stored app over to this block. Logs, daily ticks and weigh-ins are left alone; the old plan is archived.
 export function applyBlock(s) {

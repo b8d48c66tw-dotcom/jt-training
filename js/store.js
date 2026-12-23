@@ -1,6 +1,6 @@
 // Local storage: IndexedDB with a localStorage mirror as a fallback.
 import { buildInitialState } from './seed.js';
-import { applyBlock, SWITCH_DATE } from './block2.js';
+import { applyBlock, extendBlock, SWITCH_DATE } from './block2.js';
 import * as U from './util.js';
 
 const DB_NAME = 'jt-training';
@@ -73,6 +73,7 @@ function migrate(s) {
     else applyBlock(s);
   }
   if (s.pendingBlock && U.today() >= SWITCH_DATE) applyBlock(s);
+  if (v === 5) extendBlock(s);
   s.seedVersion = Math.max(s.seedVersion || 1, fresh.seedVersion);
   return s;
 }
