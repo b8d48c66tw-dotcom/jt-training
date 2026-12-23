@@ -161,7 +161,7 @@ export function renderSettings() {
     ${row('#/edit/equipment', 'gym', 'teal', 'Equipment', `${P2.equipment.length} items`)}
     ${row('#/edit/exercises', 'swap', 'blue', 'Exercises and swaps', `${P2.exercises.length} exercises`)}
     ${row('#/edit/strength', 'list', 'violet', 'Strength sessions', 'Order, warm-ups, format')}
-    ${row('#/edit/weeks', 'calendar', 'orange', 'Weeks, runs, finishers', `${P2.weeks.length} weeks`)}
+    ${row('#/edit/weeks', 'calendar', 'orange', 'Weeks, runs, fitness', `${P2.weeks.length} weeks`)}
     ${row('#/edit/mobility', 'stretch', 'teal', 'Mobility drills', `${P2.mobility.length} drills`)}
     ${row('#/edit/nutrition', 'food', 'orange', 'Nutrition options', 'Meals and guides')}
     ${row('#/edit/advanced', 'code', 'grey', 'Advanced', 'Edit the raw data')}
@@ -199,13 +199,13 @@ export function renderSettings() {
   html += helpCard('shield', 'blue', 'Backing up and moving phones', 'Keep your logs safe', `<ol class="plain">
       <li><b>Back up now</b> above, then Save to Files in OneDrive or iCloud Drive.</li>
       <li>On a new phone or the laptop, open the app and tap <b>Restore</b>.</li></ol>`);
-  html += helpCard('timer', 'violet', 'Guided sessions', 'How Start session works', `<p>On gym days tap <b>Start session</b>. The timer runs the warm-up, each set, changeovers, round rests, the finisher and cool-down, with a photo of every exercise. At each changeover a sheet shows the set you just did - adjust reps or kg if needed. At the end pick your effort and Save. Keep the screen open: the timer catches up if the phone locks.</p>`);
+  html += helpCard('timer', 'violet', 'Guided sessions', 'How Start session works', `<p>On gym days tap <b>Start session</b>. The timer runs the warm-up, each set, changeovers, round rests and cool-down, with a photo of every exercise. At each changeover a sheet shows the set you just did - adjust reps or kg if needed. At the end pick your effort and Save. Keep the screen open: the timer catches up if the phone locks.</p>`);
   html += helpCard('info', 'orange', 'Why these timings', 'The research behind the session', `<ul class="plain">
       <li><b>45 sec sets</b>: 10 - 15 controlled reps, about 40 - 60 sec of work per set.</li>
       <li><b>15 sec changeovers</b>: circuit studies show the best fat loss with 10 - 30 sec between exercises at moderate loads. Each muscle still gets about 8 min between its own sets.</li>
       <li><b>Rest between rounds 90 &gt; 75 &gt; 60 sec</b>: the muscle benefit of longer rest levels off around 90 sec, so rest shortens as your fitness builds.</li>
       <li><b>Effort 6 - 7 rising to 7 - 8</b>: getting closer to failure builds more muscle. Keep 1 - 3 good reps in the tank.</li>
-      <li><b>Finishers 30 sec &gt; 1 min &gt; 2 min</b>: longer intervals improve fitness more. Short ones are the gentle start.</li>
+      <li><b>Friday intervals 30 sec &gt; 1 min &gt; 2 min</b>: longer intervals improve fitness more. Short ones are the gentle start.</li>
       <li><b>5 min guided warm-up</b>: a little longer at 38, with calf work for the old strain.</li>
       <li><b>Time of day</b>: morning or evening gives the same long-term results. Pick a regular time.</li></ul>`);
 
@@ -241,7 +241,7 @@ on('test-sound', () => { unlockAudio(); setTimeout(() => toast(`Sound check: ${a
 
 // ---- program editor -----------------------------------------------------------------------------
 const UNITS = [['reps', 'reps'], ['each', 'reps each side'], ['sec', 'seconds'], ['secEach', 'seconds each side'], ['m', 'metres']];
-const KINDS = [['runwalk', 'Run/walk'], ['easy', 'Easy'], ['long', 'Long easy'], ['tempo', 'Tempo']];
+const KINDS = [['runwalk', 'Run/walk'], ['easy', 'Easy'], ['long', 'Long easy'], ['tempo', 'Tempo'], ['race', 'Race or time trial']];
 const optionFields = [
   { key: 'name', label: 'Name', type: 'text' },
   { key: 'detail', label: 'What goes in it', type: 'textarea' },
@@ -304,27 +304,27 @@ const SECTIONS = {
       { key: 'id', label: 'ID (used in strength sessions)', type: 'text', readonly: true },
     ] }] },
   strength: { title: 'Strength sessions', note: () => `Exercise IDs: ${state.program.exercises.map((e) => `${e.id} (${e.name})`).join(', ')}`,
-    blocks: [['strengthA', 'Strength A'], ['strengthB', 'Strength B']].map(([k, heading]) => ({ heading, fields: [
+    blocks: [['strengthA', 'Strength A'], ['strengthB', 'Strength B'], ['fullBody', 'Full body']].map(([k, heading]) => ({ heading, fields: [
       { key: `program.strength.${k}.title`, label: 'Title', type: 'text' },
       { key: `program.strength.${k}.subtitle`, label: 'Subtitle', type: 'text' },
       { key: `program.strength.${k}.minutes`, label: 'Minutes', type: 'num' },
       { key: `program.strength.${k}.warmup`, label: 'Warm-up', type: 'textarea' },
       { key: `program.strength.${k}.format`, label: 'Format', type: 'textarea' },
-      { key: `program.strength.${k}.exercises`, label: 'Exercise IDs in order (one per line)', type: 'lines' },
+      { key: `program.strength.${k}.exercises`, label: 'Exercise IDs in order (weeks can override these)', type: 'lines' },
     ] })) },
-  weeks: { title: 'Weeks, runs, finishers', note: () => 'Timer steps: {"l": label, "s": seconds (0 = tap Next), "k": run | walk | tempo | jog | hard | easy | rest | warm | cool}. Repeat: {"x": rounds, "items": [...], "dropLast": true}.',
+  weeks: { title: 'Weeks, runs, fitness', note: () => 'Timer steps: {"l": label, "s": seconds (0 = tap Next), "k": run | walk | tempo | jog | hard | easy | rest | warm | cool}. Repeat: {"x": rounds, "items": [...], "dropLast": true}.',
     blocks: [{ list: 'program.weeks', fixed: true, itemTitle: (w) => `Week ${w.n} - ${w.phase}`, fields: [
       { key: 'phase', label: 'Phase', type: 'text', half: true },
       { key: 'rounds', label: 'Strength rounds', type: 'num', half: true },
       { key: 'roundRest', label: 'Rest between rounds (sec)', type: 'num', half: true },
       { key: 'effort', label: 'Effort target', type: 'text', half: true },
       { key: 'notes', label: 'Week notes', type: 'textarea' },
-      ...runFields('tue', 'Tuesday run'),
-      ...runFields('sun', 'Sunday run'),
-      { key: 'finA.label', label: 'Strength A finisher', type: 'text' },
-      { key: 'finA.segments', label: 'Finisher A timer steps (JSON)', type: 'json' },
-      { key: 'finB.label', label: 'Strength B finisher', type: 'text' },
-      { key: 'finB.segments', label: 'Finisher B timer steps (JSON)', type: 'json' },
+      ...runFields('tue', 'Run'),
+      { key: 'engine.title', label: 'Fitness session: title', type: 'text' },
+      { key: 'engine.minutes', label: 'Fitness: about (min)', type: 'num' },
+      { key: 'engine.segments', label: 'Fitness: timer steps (JSON)', type: 'json' },
+      { key: 'ex.strengthA', label: 'Strength A exercise IDs this week (one per line)', type: 'lines' },
+      { key: 'ex.strengthB', label: 'Strength B exercise IDs this week (one per line)', type: 'lines' },
     ] }] },
   mobility: { title: 'Mobility drills', blocks: [{ list: 'program.mobility', itemTitle: (m) => m.name,
     newItem: () => ({ id: 'mob' + U.uid(), name: 'New stretch', cue: '', hold: 40, sides: 2 }),
@@ -391,7 +391,10 @@ function applyEditor(form) {
     }
     updates.push([el.name, v]);
   }
-  for (const [path, v] of updates) U.setPath(state, path, v);
+  for (const [path, v] of updates) {
+    if (path === 'settings.startWeight' && v !== state.settings.startWeight) state.settings.startWeightPending = false; // typed in by hand
+    U.setPath(state, path, v);
+  }
   return true;
 }
 

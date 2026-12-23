@@ -1,5 +1,7 @@
 // Local storage: IndexedDB with a localStorage mirror as a fallback.
 import { buildInitialState } from './seed.js';
+import { applyBlock, SWITCH_DATE } from './block2.js';
+import * as U from './util.js';
 
 const DB_NAME = 'jt-training';
 const STORE = 'kv';
@@ -50,7 +52,8 @@ export async function loadState() {
     } catch (e) { /* ignore */ }
   }
   state = loaded ? migrate(loaded) : buildInitialState();
-  if (!loaded) await saveState();
+  const saved = saveState(); // also stores anything migrate() changed
+  if (!loaded) await saved;
   try { navigator.storage?.persist?.(); } catch (e) { /* ignore */ }
   return state;
 }
@@ -59,33 +62,17 @@ export async function loadState() {
 function migrate(s) {
   const fresh = buildInitialState();
   for (const k of Object.keys(fresh)) if (s[k] === undefined) s[k] = fresh[k];
-  for (const k of Object.keys(fresh.settings)) if (s.settings[k] === undefined) s.settings[k] = fresh.settings[k];
+  for (const k of Object.keys(fresh.settings)) if (s.settings[k] === undefined && !['startWeightPending', 'firstDay'].includes(k)) s.settings[k] = fresh.settings[k];
   for (const k of Object.keys(fresh.program)) if (s.program[k] === undefined) s.program[k] = fresh.program[k];
-  // v3: the program now starts Monday 2 November 2026, with a trial session on Friday 30 October.
-  if ((s.seedVersion || 1) < 3 && ['2026-10-26', '2026-10-28'].includes(s.settings.startDate)) {
-    s.settings.startDate = fresh.settings.startDate;
-    s.settings.endDate = fresh.settings.endDate;
-    s.program.weeks = fresh.program.weeks;
-    s.program.phases = fresh.program.phases;
-    s.program.extraSessions = fresh.program.extraSessions;
-    s.moves = {};
-    s.skips = {};
-    // Anything already logged stays in the log; it just no longer ticks off an old planned day.
-    const keep = new Set(fresh.program.extraSessions.map((x) => `${x.date}:${x.key}`));
-    for (const a of s.activities) if (a.planId && a.planId.slice(0, 10) < fresh.settings.startDate && !keep.has(a.planId)) a.planId = null;
-  }
-  // v4: research-based update - phase rest periods, effort targets, longer finisher intervals, guided warm-ups.
-  if ((s.seedVersion || 1) < 4) {
-    s.program.weeks = fresh.program.weeks.map((w, i) => ({ ...w, start: s.program.weeks[i]?.start || w.start }));
-    for (const k of ['strengthA', 'strengthB']) {
-      if (!s.program.strength[k]) continue;
-      s.program.strength[k].warmupSteps = fresh.program.strength[k].warmupSteps;
-      s.program.strength[k].warmup = fresh.program.strength[k].warmup;
-      s.program.strength[k].format = fresh.program.strength[k].format;
-    }
+  // v5: block 2. Phones on block 1 keep it until the switch date (or until the user switches early);
+  // anything older goes straight to the new block.
+  const v = s.seedVersion || 1;
+  if (v < 5) {
     s.program.exerciseImages = { ...fresh.program.exerciseImages, ...s.program.exerciseImages };
-    if (s.settings.timing) s.settings.timing.warmup = fresh.settings.timing.warmup;
+    if (v === 4) s.pendingBlock = true;
+    else applyBlock(s);
   }
+  if (s.pendingBlock && U.today() >= SWITCH_DATE) applyBlock(s);
   s.seedVersion = Math.max(s.seedVersion || 1, fresh.seedVersion);
   return s;
 }
@@ -106,6 +93,14 @@ export function saveState() {
 export function replaceState(next) {
   state = migrate(next);
   return saveState();
+}
+
+// Move to the new block now, or on the switch date if the app was left open overnight.
+export function switchBlock(force = false) {
+  if (!state.pendingBlock || (!force && U.today() < SWITCH_DATE)) return false;
+  applyBlock(state);
+  saveState();
+  return true;
 }
 
 export function resetState() {

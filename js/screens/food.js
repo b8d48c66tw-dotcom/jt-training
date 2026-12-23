@@ -88,7 +88,7 @@ export function renderFood() {
   html += guide('early', '4am sessions', 'What to have before and after', bullets(N.earlySessions), 'blue');
   html += guide('cricket', 'Saturday game day', 'Fuel for a 6 - 7 hour day', bullets(N.cricketGame), 'orange');
   html += guide('training', 'Thursday training', 'After cricket training', bullets(N.cricketTraining), 'orange');
-  html += guide('xmas', 'Survive the silly season', 'Christmas without the blowout', bullets(N.christmas), 'violet');
+  if (U.today().slice(5, 7) === '12') html += guide('xmas', 'Survive the silly season', 'Christmas without the blowout', bullets(N.christmas), 'violet');
   html += guide('tips', 'Tips from your old plan', 'Small swaps, big difference', bullets(N.tips), 'blue');
   html += `<a class="cta cta-ghost cta-block" href="#/edit/nutrition">Edit meal options</a>`;
   return { title: 'Food', html };

@@ -4,7 +4,7 @@ import * as P from '../plan.js';
 import * as U from '../util.js';
 import { on, ui, card, scale, field, formData, commit, toast, go, openTimer, flip } from '../core.js';
 import { heroBg } from '../visual.js';
-import { primaryAction, movePanel } from './today.js';
+import { primaryAction, movePanel, shortButton } from './today.js';
 
 const RUN_KINDS = { easy: 'Easy', runwalk: 'Run/walk', long: 'Long easy', tempo: 'Tempo or intervals', race: 'Race' };
 
@@ -17,7 +17,7 @@ export function guidedCard(key, n, date, planId, hash) {
   const rest = w.roundRest ?? T.roundRest;
   const btn = (o, primary) => `<button type="button" class="btn ${primary ? 'btn-primary btn-lg btn-block' : 'btn-sm'}" data-act="guided" data-key="${key}" data-n="${n}" data-date="${date}" data-r="${o.rounds}" data-c="${o.compress ? 1 : ''}" data-id="${planId || ''}" data-hash="${U.esc(hash)}">${primary ? `Start session - ${o.rounds} rounds, ${o.min} min` : `${o.rounds} rounds - ${o.min} min`}</button>`;
   return card(`<div class="kicker teal">Guided session</div>
-    <p>Press start and the timer runs everything: a guided warm-up, ${T.work} sec sets (${T.sideWork} sec each side for single-side moves), ${T.transition} sec changeovers, ${rest} sec rest between rounds, the finisher and a cool-down.</p>
+    <p>Press start and the timer runs everything: a guided warm-up, ${T.work} sec sets (${T.sideWork} sec each side for single-side moves), ${T.transition} sec changeovers, ${rest} sec rest between rounds${P.sessionInfo(key, n).finisher ? ', the finisher' : ''} and a cool-down.</p>
     ${w.effort ? `<p class="muted">${U.esc(w.effort)}.</p>` : ''}
     ${best.rounds < planned ? `<p class="muted">The plan says ${planned} rounds this week - ${best.rounds} fit${best.compress ? ' with shorter rests' : ''} in about ${T.sessionMinutes} min.</p>` : best.compress ? '<p class="muted">Rests are slightly shorter to fit the time.</p>' : ''}
     ${btn(best, true)}
@@ -29,16 +29,16 @@ function guidedSummary(g, date, n, names) {
   const T = state.settings.timing;
   const stage = (k, title, sub) => `<li class="ss-stage k-${k}"><i></i><span><b>${title}</b><small>${sub}</small></span></li>`;
   return `<ol class="ss-plan">
-    ${stage('warm', 'Warm-up', `${Math.round((g.info.def.warmupSteps?.reduce((a, x) => a + x.s, 0) || T.warmup) / 60)} min, guided`)}
-    ${stage('work', 'Circuit', `${g.rounds} rounds of ${exs.length} exercises${g.compress ? ', shorter rests' : ''}`)}
+    ${stage('warm', 'Warm-up', `${Math.round(g.segs.filter((x) => x.sec === 'Warm-up').reduce((a, x) => a + x.s, 0) / 60)} min, guided`)}
+    ${stage('work', 'Circuit', `${g.rounds} round${g.rounds === 1 ? '' : 's'} of ${exs.length} exercises${g.compress ? ', shorter rests' : ''}`)}
     ${exs.map((ex, i) => {
       const name = names?.[i] || ex.name;
       const kg = ex.load ? P.suggestedWeight(ex, name, date) : null;
       const key = P.imgFor(name);
       return `<li class="ss-ex">${key ? `<img src="${P.imgSrc(key, 1)}" alt="">` : '<i></i>'}<span><b>${U.esc(name)}</b><small>${U.esc(P.fmtTarget(ex))}</small></span>${kg ? `<em>${kg} kg</em>` : ''}</li>`;
     }).join('')}
-    ${stage('hard', 'Finisher', U.esc(g.info.finisher.label))}
-    ${stage('cool', 'Cool-down', `${Math.round((g.compress ? Math.min(T.cooldown, 120) : T.cooldown) / 60)} min`)}
+    ${g.segs.some((x) => x.fin) ? stage('hard', 'Finisher', U.esc(g.info.finisher.label)) : ''}
+    ${stage('cool', 'Cool-down', `${Math.max(1, Math.round(g.segs[g.segs.length - 1].s / 60))} min`)}
   </ol>`;
 }
 
@@ -48,8 +48,8 @@ on('guided', (el) => {
   // Use any swaps already chosen on the session screen.
   const form = el.closest('main')?.querySelector('form.log-form');
   const names = form ? [...form.querySelectorAll('select[name$=".name"]')].map((s) => s.value) : null;
-  const g = P.guidedStrength(d.key, n, Number(d.r), d.date, !!d.c, names);
-  openTimer({ title: `${g.info.title} - ${g.rounds} rounds`, segments: g.segs, planId: d.id || null, onDoneHash: d.hash || location.hash, summary: guidedSummary(g, d.date, n, names), meta: { names, guided: true, key: d.key, n, date: d.date } });
+  const g = P.guidedStrength(d.key, n, Number(d.r), d.date, !!d.c, names, !!d.short);
+  openTimer({ title: `${g.info.title} - ${g.rounds} round${g.rounds === 1 ? '' : 's'}`, segments: g.segs, planId: d.id || null, onDoneHash: d.hash || location.hash, summary: guidedSummary(g, d.date, n, names), meta: { names, guided: true, key: d.key, n, date: d.date } });
 });
 on('ex-swap', (el) => {
   const slot = el.closest('.card-ex')?.querySelector('.flip-slot');
@@ -59,7 +59,9 @@ on('ex-swap', (el) => {
 function strengthForm(ctx) {
   const { info, act, n, date } = ctx;
   const def = info.def;
-  const exs = def.exercises.map((id) => P.exerciseById(id)).filter(Boolean);
+  // A saved log keeps the exercises it was done with, even if the plan has moved on.
+  const ids = act?.exercises?.length ? act.exercises.map((e) => e.id) : def.exercises;
+  const exs = ids.map((id) => P.exerciseById(id)).filter(Boolean);
   // Coming back from a guided session: pre-fill the rounds you completed at the top of the range.
   const tr = !act && ui.timerResult && ui.timerResult.planId === (ctx.item?.id ?? null) && ui.timerResult.rounds != null ? ui.timerResult : null;
   let html = '';
@@ -99,7 +101,7 @@ function strengthForm(ctx) {
       <input type="hidden" name="ex.${i}.id" value="${ex.id}"><input type="hidden" name="ex.${i}.unit" value="${ex.unit}">`, 'card-ex');
   }).join('');
   const fin = info.finisher;
-  html += card(`<h3>Finisher</h3><p><b>${U.esc(fin.label)}</b></p>
+  if (fin) html += card(`<h3>Finisher</h3><p><b>${U.esc(fin.label)}</b></p>
     <button type="button" class="btn btn-lg btn-block" data-act="fin-timer">Start finisher timer</button>
     <label class="check"><input type="checkbox" name="finisherDone" ${act?.finisherDone || tr?.fin ? 'checked' : ''}> Finisher done</label>`);
   html += card(`${scale('effort', act?.effort, { label: 'Session effort (1 - 10). 6 or under with all reps at the top = go up next time.' })}
@@ -124,7 +126,8 @@ on('fin-timer', () => {
 
 function readStrength(f, ctx) {
   const exercises = [];
-  const exCount = ctx.info.def.exercises.length;
+  let exCount = 0;
+  while (`ex.${exCount}.id` in f) exCount++;
   let rounds = 0;
   for (let i = 0; i < exCount; i++) {
     const reps = [];
@@ -138,7 +141,7 @@ function readStrength(f, ctx) {
   }
   return {
     type: 'strength', title: ctx.info.title, sessionKey: ctx.key, exercises, rounds,
-    effort: U.num(f.effort), finisherDone: !!f.finisherDone, finisher: ctx.info.finisher.label,
+    effort: U.num(f.effort), finisherDone: 'finisherDone' in f ? !!f.finisherDone : !!ctx.act?.finisherDone && !ctx.info.finisher, finisher: ctx.info.finisher?.label || ctx.act?.finisher || null,
     durationSec: f.durationMin ? U.num(f.durationMin) * 60 : null, avgHr: U.num(f.avgHr), notes: f.notes || '',
   };
 }
@@ -204,10 +207,10 @@ function readRun(f, ctx) {
 function cardioForm(ctx) {
   const { act } = ctx;
   const floatInfo = ctx.key === 'floating' ? card(`<p>${U.esc(state.program.floating.options)}</p><a class="btn btn-block" href="#/day/${ctx.date}">Mobility flow for today</a>`, 'card-quiet') : '';
-  return floatInfo + card(`<h3>Log easy cardio</h3>
-    ${field('Machine', `<select name="machine">${['BikeErg', 'RowErg', 'Walk', 'Other'].map((m) => `<option ${act?.machine === m ? 'selected' : ''}>${m}</option>`).join('')}</select>`)}
+  return floatInfo + card(`<h3>${ctx.key === 'engine' ? 'Log the session' : 'Log easy cardio'}</h3>
+    ${field('Machine', `<select name="machine">${['BikeErg', 'RowErg', 'RowErg and BikeErg', 'Walk', 'Other'].map((m) => `<option ${(act?.machine || (ctx.key === 'engine' ? 'RowErg and BikeErg' : '')) === m ? 'selected' : ''}>${m}</option>`).join('')}</select>`)}
     <div class="row2">
-      ${field('Minutes', `<input name="durationMin" type="number" inputmode="numeric" value="${act?.durationSec ? Math.round(act.durationSec / 60) : ''}" placeholder="20">`)}
+      ${field('Minutes', `<input name="durationMin" type="number" inputmode="numeric" value="${act?.durationSec ? Math.round(act.durationSec / 60) : ui.timerResult && ctx.item && ui.timerResult.planId === ctx.item.id ? Math.round(ui.timerResult.sec / 60) || '' : ''}" placeholder="20">`)}
       ${field('Distance (m)', `<input name="distanceM" type="number" inputmode="numeric" value="${act?.distanceM ?? ''}">`)}
     </div>
     ${field('Avg HR', `<input name="avgHr" type="number" inputmode="numeric" value="${act?.avgHr ?? ''}">`)}
@@ -215,13 +218,13 @@ function cardioForm(ctx) {
     ${field('Notes', `<textarea name="notes" rows="2">${U.esc(act?.notes || '')}</textarea>`)}`);
 }
 const readCardio = (f, ctx) => ({
-  type: 'cardio', title: `${f.machine}${ctx.key === 'floating' ? ' (floating day)' : ''}`, sessionKey: ctx.key, machine: f.machine,
+  type: 'cardio', title: ctx.key === 'engine' ? 'Fitness - rower and bike' : `${f.machine}${ctx.key === 'floating' ? ' (floating day)' : ''}`, sessionKey: ctx.key, machine: f.machine,
   durationSec: f.durationMin ? U.num(f.durationMin) * 60 : null, distanceM: U.num(f.distanceM), avgHr: U.num(f.avgHr), felt: U.num(f.felt), notes: f.notes || '',
 });
 
 function cricketForm(ctx) {
   const { act } = ctx;
-  const kind = act?.cricketKind || (ctx.key === 'cricketGame' ? 'game' : 'training');
+  const kind = act?.cricketKind || (ctx.key && ctx.key !== 'cricketTraining' ? 'game' : 'training');
   const hrs = act?.durationSec ? Math.floor(act.durationSec / 3600) : '';
   const mins = act?.durationSec ? Math.round((act.durationSec % 3600) / 60) : '';
   const tips = kind === 'game' ? state.nutrition.cricketGame : state.nutrition.cricketTraining;
@@ -235,7 +238,7 @@ function cricketForm(ctx) {
     ${field('Notes', `<textarea name="notes" rows="2" placeholder="Runs, overs, how the body felt">${U.esc(act?.notes || '')}</textarea>`)}`);
 }
 const readCricket = (f, ctx) => ({
-  type: 'cricket', title: f.cricketKind === 'game' ? 'Cricket game' : 'Cricket training', sessionKey: ctx.key, cricketKind: f.cricketKind,
+  type: 'cricket', title: f.cricketKind === 'game' && ['cricketT20', 'cricketDouble'].includes(ctx.key) ? ctx.info.title : f.cricketKind === 'game' ? 'Cricket game' : 'Cricket training', sessionKey: ctx.key, cricketKind: f.cricketKind,
   durationSec: ((U.num(f.hrs) || 0) * 3600 + (U.num(f.mins) || 0) * 60) || null, effort: U.num(f.effort), notes: f.notes || '',
 });
 
@@ -251,7 +254,7 @@ const readOther = (f) => ({ type: 'other', title: f.title || 'Other', durationSe
 
 const FORMS = {
   strength: [strengthForm, readStrength], run: [runForm, readRun], cardio: [cardioForm, readCardio],
-  cricket: [cricketForm, readCricket], other: [otherForm, readOther], floating: [cardioForm, readCardio],
+  cricket: [cricketForm, readCricket], other: [otherForm, readOther], floating: [cardioForm, readCardio], engine: [cardioForm, readCardio], stretch: [cardioForm, readCardio],
 };
 
 // ---- screen --------------------------------------------------------------------------------------
@@ -317,18 +320,20 @@ function previewSections(item, info) {
       const kg = ex.load ? P.suggestedWeight(ex, ex.name, item.date) : null;
       return tl(P.imgFor(ex.name), U.esc(ex.name), U.esc(P.fmtTarget(ex)), { end: kg ? `<em class="kg">${kg} kg</em>` : '' });
     }).join('');
-    h += stage('hard', 'Finisher', '') + tl(P.typeImg(/row/i.test(info.finisher.label) ? 'row' : 'bike'), U.esc(info.finisher.label), 'Hard but controlled', { k: 'hard' });
+    if (info.finisher) h += stage('hard', 'Finisher', '') + tl(P.typeImg(/row/i.test(info.finisher.label) ? 'row' : 'bike'), U.esc(info.finisher.label), 'Hard but controlled', { k: 'hard' });
     h += stage('cool', 'Cool-down', `${Math.round(state.settings.timing.cooldown / 60)} min`) + tl(P.imgFor('Kneeling hip flexor stretch'), 'Easy stretch', 'Hip flexors, hamstrings, chest', { k: 'cool' });
     h += '</ol>';
     if (w.effort) h += coach(`Week ${n} effort`, `${U.esc(w.effort)}.`);
     return h;
   }
-  if (info.type === 'run') {
-    const r = info.run;
+  if (info.type === 'run' || info.type === 'engine') {
+    const r = info.run || info.flow;
     const parts = r.segments.map((sg) => {
       if (sg.x) return tl(null, `<span class="x">${sg.x}x</span> ${sg.items.map((it) => `${U.esc(it.l)} ${mmss(it.s)}`).join(' / ')}`, sg.dropLast ? 'Last recovery skipped' : '', { k: 'run' });
-      return tl(null, U.esc(sg.l.replace(/ - tap Next when done/i, '')), sg.s ? '' : 'Tap Next when you get there', { k: sg.k || 'run', end: len(sg.s) });
+      return tl(info.flow ? P.imgFor(sg.l) : null, U.esc(sg.l.replace(/ - tap Next when done/i, '')), sg.s ? '' : 'Tap Next when you get there', { k: sg.k || 'run', end: len(sg.s) });
     }).join('');
+    if (info.type === 'engine') return `<div class="sp-kick">The plan</div><ol class="sp-plan">${stage('hard', 'The session', `${r.minutes} min`)}${parts}</ol>`
+      + coach('Easy on the legs', 'Hard means breathing heavily but in control. Keep the easy parts very easy. There is probably a game tomorrow.');
     const s2 = state.settings;
     return `<div class="sp-kick">The plan</div><ol class="sp-plan">${stage('easy', 'The run', `${r.minutes} min`)}${parts}</ol>`
       + coach('Keep it easy', `Heart rate under ${s2.hrCapLow} - ${s2.hrCapHigh} (about ${s2.easyPace}). Walking to stay under it is fine.${r.kind === 'tempo' ? ` Tempo = comfortably hard, about ${s2.tempoPace}.` : ''}`);
@@ -360,8 +365,8 @@ export function renderSession(planId) {
     item.movedFrom ? `<span class="tag">From ${U.dayShort(item.movedFrom)}</span>` : '',
   ].join('');
   const best = info.type === 'strength' ? P.guidedOptions(item.key, item.week, item.date).best : null;
-  const mins = best ? best.min : info.minutes;
-  const gear = info.type === 'strength' ? (item.key === 'strengthA' ? 'Dumbbells - Bench - BikeErg' : 'Dumbbells - Bench - Bands - RowErg') : info.subtitle;
+  const mins = best ? best.min : info.type === 'stretch' ? P.mobilityRoutine(item.date).minutes : info.minutes;
+  const gear = info.type === 'strength' ? (info.def.gear || (item.key === 'strengthA' ? 'Dumbbells - Bench - BikeErg' : 'Dumbbells - Bench - Bands - RowErg')) : info.type === 'engine' ? 'RowErg - BikeErg - Mat' : info.subtitle;
   const stats = best
     ? [[mins, 'min'], [best.rounds, 'rounds'], [info.def.exercises.length, 'exercises'], [w.roundRest ?? state.settings.timing.roundRest, 'sec rest']]
     : info.type === 'run' ? [[mins, 'min'], [state.settings.hrCapHigh, 'bpm cap']] : mins ? [[mins, 'min']] : [];
@@ -373,22 +378,24 @@ export function renderSession(planId) {
   if (stats.length) heading += `<div class="sp-stats">${stats.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('')}</div>`;
   heading += `<div class="acts sp-acts">
     ${canMove ? `<button data-act="move-open" data-id="${item.id}">${ai('move')}Move</button>` : ''}
-    <button data-act="jump" data-to="log-form">${ai('log')}${act ? 'Edit log' : 'Log only'}</button>
+    ${type === 'stretch' ? '' : `<button data-act="jump" data-to="log-form">${ai('log')}${act ? 'Edit log' : 'Log only'}</button>`}
     ${info.type === 'strength' ? `<a href="#/journal">${ai('hist')}History</a>` : `<a href="#/progress">${ai('prog')}Progress</a>`}
     ${canMove && status !== 'skipped' ? `<button data-act="skip" data-id="${item.id}">${ai('skip')}Skip</button>` : ''}
   </div>`;
   heading += movePanel(item);
   if (item.extra?.note) heading += `<div class="note">${U.esc(item.extra.note)}</div>`;
   heading += previewSections(item, info);
-  if (status !== 'done' && (info.type === 'strength' || info.type === 'run')) {
+  if (status !== 'done' && ['strength', 'run', 'engine'].includes(info.type)) {
     let others = '';
     if (info.type === 'strength') {
       const { opts, best } = P.guidedOptions(item.key, item.week, item.date);
       others = opts.filter((o) => o.rounds !== best.rounds || best.compress).map((o) => `<button class="tag tag-btn" data-act="guided" data-key="${item.key}" data-n="${item.week}" data-date="${item.date}" data-r="${o.rounds}" data-c="" data-id="${item.id}" data-hash="#/session/${item.id}">${o.rounds} rounds - ${o.min} min</button>`).join('');
     }
+    others = shortButton(item, 'tag tag-btn') + others;
     if (others) heading += `<div class="cta-others sp-lengths"><span>Other lengths</span>${others}</div>`;
     heading += `<div class="cta-dock">${primaryAction(item, status, 'cta cta-block')}</div>`;
   }
+  if (type === 'stretch') return { title: info.title, html: heading + `<div class="sp-kick">The stretches</div><ol class="sp-plan">${P.mobilityRoutine(item.date).drills.map((m) => tl(P.imgFor(m.name), U.esc(m.name), U.esc(m.cue || ''), { k: 'cool', end: `<em class="t">${m.sides === 2 ? '2 x ' : ''}${m.hold} sec</em>` })).join('')}</ol><div class="cta-dock">${primaryAction(item, status === 'done' ? 'optional' : status, 'cta cta-block')}</div>` };
   if (type === 'floating') {
     const missed = P.missedThisWeek().filter((m) => P.freeDays(m).includes(item.date));
     if (missed.length) {

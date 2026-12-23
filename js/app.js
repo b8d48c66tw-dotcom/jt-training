@@ -1,5 +1,5 @@
 // Bootstrap, router and event delegation.
-import { loadState, state } from './store.js';
+import { loadState, state, switchBlock } from './store.js';
 import { actions, setRenderer } from './core.js';
 import { hydrateCharts } from './charts.js';
 import { unlockAudio } from './timer.js';
@@ -69,6 +69,14 @@ applyTheme();
 setRenderer(render);
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 render();
+
+// The new block starts on its date even if the app was left open; a new day also refreshes the page.
+let shownDay = new Date().toDateString();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !document.getElementById('timer').hidden) return;
+  const now = new Date().toDateString();
+  if (switchBlock() || now !== shownDay) { shownDay = now; render(); }
+});
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});

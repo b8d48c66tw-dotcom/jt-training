@@ -41,7 +41,7 @@ function weightSection() {
   }
   const xMin = Math.min(0, ...list.map((p) => xOf(p.date)));
   const xLabels = [];
-  for (let x = 0; x <= endX; x += 21) xLabels.push({ x, label: U.fmtDate(U.addDays(s.startDate, x)) });
+  for (let x = 0; x <= endX; x += Math.max(21, Math.ceil(endX / 28) * 7)) xLabels.push({ x, label: U.fmtDate(U.addDays(s.startDate, x)) });
   const chart = lineChart({
     series, xMin, xMax: endX, yFmt: (v) => v, xLabels, hoverSeries: [1, 0, 3].filter((i) => series[i]),
     label: 'Bodyweight with 7-day average, target line and projection',
@@ -65,27 +65,29 @@ function kmSection() {
       bars.push({ label: `W${n}`, value: U.round1(km), tip: `Week ${n} (${U.fmtDate(d[0])}): ${U.round1(km)} km` });
     }
   } else {
-    const end = U.mondayOf(U.today() < state.settings.endDate ? U.today() : state.settings.endDate);
-    for (let m = U.mondayOf('2026-01-01'); m <= end; m = U.addDays(m, 7)) {
+    const end = U.mondayOf(U.today());
+    for (let m = U.addDays(end, -51 * 7); m <= end; m = U.addDays(m, 7)) {
       const km = P.kmBetween(m, U.addDays(m, 6));
       bars.push({ label: U.fmtDate(m), value: U.round1(km), tip: `Week of ${U.fmtDate(m)}: ${U.round1(km)} km` });
     }
   }
   return card(`<div class="td-ch pg-ch"><span class="td-ic">${CH.km}</span><h2>Weekly km</h2><div class="chips sm">
       <button class="chip ${range === 'program' ? 'on' : ''}" data-act="km-range" data-r="program">Program</button>
-      <button class="chip ${range === 'year' ? 'on' : ''}" data-act="km-range" data-r="year">2026</button></div></div>
+      <button class="chip ${range === 'year' ? 'on' : ''}" data-act="km-range" data-r="year">Year</button></div></div>
     ${barChart({ bars, yFmt: (v) => v, label: 'Kilometres run per week' })}`);
 }
 
 function paceSection() {
-  const all = P.runs().filter((r) => r.durationSec);
-  const x0 = '2026-01-01';
+  // Rolling 12 months, starting on the first of a month.
+  const now = U.parse(U.today());
+  const x0 = U.iso(new Date(now.getFullYear(), now.getMonth() - 11, 1));
+  const all = P.runs().filter((r) => r.durationSec && r.date >= x0);
   const pt = (r) => ({ x: U.diffDays(x0, r.date), y: U.paceSec(r.distanceKm, r.durationSec), tip: `${U.fmtDate(r.date)}: ${r.distanceKm} km at ${U.fmtPace(U.paceSec(r.distanceKm, r.durationSec))}${r.avgHr ? `, ${r.avgHr} bpm` : ''}` });
   const easy = all.filter((r) => ['easy', 'long', 'runwalk'].includes(r.runKind)).map(pt);
   const tempo = all.filter((r) => r.runKind === 'tempo').map(pt);
   const xLabels = [];
   for (let m = 0; m < 12; m++) {
-    const d = `2026-${U.pad(m + 1)}-01`;
+    const d = U.iso(new Date(now.getFullYear(), now.getMonth() - 11 + m, 1));
     if (m % 3 === 0) xLabels.push({ x: U.diffDays(x0, d), label: U.fmtDate(d).split(' ')[1] });
   }
   const chart = lineChart({
@@ -93,7 +95,7 @@ function paceSection() {
       { name: 'Easy', cls: 's1', dots: true, points: easy },
       { name: 'Tempo', cls: 's2', dots: true, points: tempo },
     ],
-    xMin: 0, xMax: U.diffDays(x0, '2026-12-31'), invertY: true, yFmt: (v) => U.fmtPace(v).replace('/km', ''), xLabels,
+    xMin: 0, xMax: U.diffDays(x0, U.iso(new Date(now.getFullYear(), now.getMonth() + 1, 0))), invertY: true, yFmt: (v) => U.fmtPace(v).replace('/km', ''), xLabels,
     label: 'Average pace per run, easy and tempo, faster is higher', empty: 'No runs yet',
   });
   return card(`${chHead('pace', 'Run pace')}<p class="muted">Faster is higher. Easy includes run/walk and long runs.</p>${chart}${legend([['dot-s1', 'Easy runs'], ['dot-s2', 'Tempo and intervals']])}`);
@@ -231,8 +233,8 @@ export function renderProgress() {
   const runImg = P.typeImg('run');
   html += `<div class="hero2 hero2-goal">${runImg ? `<div class="hb-photo${P.isStudio(runImg) ? ' hb-studio' : ''}" style="background-image:url('${P.imgSrc(runImg, 1)}')"></div>` : graphic('run', 'hb-graphic')}<div class="hb-shade"></div><div class="hero2-in">
       <div class="kick">The bigger goal</div>
-      <div class="disp hero2-title">Half marathon<br>sub 6:00/km</div>
-      <div class="hero2-sub">${U.esc(s.longTermGoal)}. Baseline: Newcastle Half, 19 Apr 2026 - 2:37:50 (7:23/km) with walk breaks. Sub-6:00/km is about 2:06:36.</div>
+      <div class="disp hero2-title">${state.pendingBlock ? 'Half marathon<br>sub 6:00/km' : 'Great shape<br>at nearly 40'}</div>
+      <div class="hero2-sub">${U.esc(s.longTermGoal)}.</div>
     </div></div>`;
   return { title: 'Progress', html };
 }
@@ -242,6 +244,30 @@ on('checkin-notes', (el) => {
   const n = el.dataset.n;
   state.checkins[n] = { ...(state.checkins[n] || {}), notes: el.value, updated: new Date().toISOString() };
   saveState();
+});
+
+// Measure-up weeks: a few numbers that show change the scales can miss.
+const MEASURES = [
+  ['waist', 'Waist', 'cm', 'At the belly button, relaxed', -1],
+  ['pushups', 'Push-ups', 'reps', 'In one go, good form', 1],
+  ['plank', 'Plank', 'sec', 'Stop when the hips drop', 1],
+  ['reach', 'Toe reach', 'cm', 'Past the toes is plus, short is minus', 1],
+];
+function measureCard(n) {
+  const cur = state.checkins[n]?.m || {};
+  let prev = null;
+  for (let k = n - 1; k >= 1 && !prev; k--) if (state.checkins[k]?.m && Object.values(state.checkins[k].m).some((v) => v != null)) prev = state.checkins[k].m;
+  return `<div class="pw-kick">Measure up</div>` + card(`<div class="ms-grid">${MEASURES.map(([k, l, u, tip, dir]) => {
+    const diff = cur[k] != null && prev?.[k] != null ? U.round1(cur[k] - prev[k]) : null;
+    const cls = diff == null || diff === 0 ? '' : diff * dir > 0 ? 'up' : 'dn';
+    return `<label class="ms"><span>${l} <small>${u}</small></span><input type="number" inputmode="decimal" step="0.5" data-change="measure" data-n="${n}" data-k="${k}" value="${cur[k] ?? ''}" placeholder="${prev?.[k] ?? '-'}"><em class="${cls}">${diff != null ? `${diff > 0 ? '+' : ''}${diff} since last time` : tip}</em></label>`;
+  }).join('')}</div><p class="muted small">Take a front and side photo too, same spot and same light. Keep them in your phone's photos - the app doesn't store them.</p>`, 'td-card');
+}
+on('measure', (el) => {
+  const c = state.checkins[el.dataset.n] = { ...(state.checkins[el.dataset.n] || {}) };
+  c.m = { ...(c.m || {}), [el.dataset.k]: U.num(el.value) };
+  saveState();
+  rerender();
 });
 
 export function renderCheckin(nParam) {
@@ -269,12 +295,13 @@ export function renderCheckin(nParam) {
   const tile = (label, value, pct, cls) => `<div class="pw-stat ${cls}"><b>${value}</b><span>${label}</span><i><em style="width:${Math.round(Math.max(0, Math.min(1, pct)) * 100)}%"></em></i></div>`;
   html += `<div class="pw-stats">
     ${tile('Sessions', `${s.done}/${s.planned}`, s.planned ? s.done / s.planned : 0, 'c-teal')}
-    ${tile('Km run', U.round1(s.km).toFixed(1), 0, 'c-blue no-bar')}
+    ${tile('Walks', `${s.walkDays}/7`, s.walkDays / 7, 'c-blue')}
     ${tile('Mobility', `${s.mobilityDays}/7`, s.mobilityDays / 7, 'c-violet')}
     ${tile('Food', `${s.nutritionPct}%`, s.nutritionPct / 100, 'c-sky')}
   </div>`;
   const CI = { good: '<path d="M5 12.5 10 17l9-10"/>', warn: '<path d="M12 4 3 20h18z"/><path d="M12 10v4M12 17v.01"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/>' };
   html += `<div class="pw-kick">Coaching</div>${msgs.map((m) => `<div class="ci-coach t-${m.tone}"><svg viewBox="0 0 24 24" aria-hidden="true">${CI[m.tone] || CI.info}</svg><p>${U.esc(m.text)}</p></div>`).join('')}`;
+  if (w.check) html += measureCard(n);
   html += `<div class="pw-kick">Your notes</div>` + card(`<textarea rows="5" data-input="checkin-notes" data-n="${n}" placeholder="How did the week go? Energy, sleep, hunger, niggles, wins.">${U.esc(state.checkins[n]?.notes || '')}</textarea><p class="muted small">Saves as you type.</p>`, 'td-card');
   const ok = backupAge != null && backupAge < 7;
   html += `<div class="ci-backup ${ok ? 'ok' : 'warn'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/>${ok ? '<path d="m8.5 12 2.5 2.5 4.5-5"/>' : '<path d="M12 8v4.5M12 15.5v.01"/>'}</svg>

@@ -4,9 +4,10 @@ import * as U from './util.js';
 import { flatten, totalSec } from './timer.js';
 import { ILL, STUDIO } from './media.js';
 
-export const CORE = ['strengthA', 'tueRun', 'strengthB', 'sunRun'];
+export const CORE = ['strengthA', 'strengthB', 'fullBody', 'tueRun', 'sunRun', 'engine'];
 export const isCore = (k) => CORE.includes(k);
-export const isCricket = (k) => k === 'cricketTraining' || k === 'cricketGame';
+export const isCricket = (k) => /^cricket/.test(k);
+export const isOptional = (k) => k === 'floating' || k === 'stretch';
 export const NUTRITION_ITEMS = [
   { key: 'shake', label: 'Protein shake' },
   { key: 'protein', label: 'Protein target hit' },
@@ -37,7 +38,10 @@ export function currentWeek() {
 function baseItem(iso) {
   const n = weekNum(iso);
   if (!n) return null;
-  const key = state.program.template[U.dow(iso)];
+  // A week can override single days (null = walk-only day).
+  const days = week(n).days || {};
+  const wd = U.dow(iso);
+  const key = wd in days ? days[wd] : state.program.template[wd];
   if (!key) return null;
   return { id: `${iso}:${key}`, key, origDate: iso, date: iso, week: n };
 }
@@ -55,8 +59,8 @@ export function itemsOn(iso) {
     const [orig, key] = id.split(':');
     out.push({ id, key, origDate: orig, date: iso, week: weekNum(orig), movedFrom: orig });
   }
-  // A make-up session replaces the optional floating session.
-  if (out.some((i) => i.movedFrom && isCore(i.key))) return out.filter((i) => i.key !== 'floating');
+  // A make-up session replaces the optional one.
+  if (out.some((i) => i.movedFrom && isCore(i.key))) return out.filter((i) => !isOptional(i.key));
   return out;
 }
 
@@ -80,6 +84,7 @@ export const activityFor = (planId) => state.activities.find((a) => a.planId ===
 export function statusOf(item, t = U.today()) {
   if (activityFor(item.id)) return 'done';
   if (state.skips[item.id]) return 'skipped';
+  if (item.key === 'stretch') return peekDay(item.date)?.mobility ? 'done' : item.date < t ? 'past' : 'optional';
   if (item.key === 'floating') return item.date < t ? 'past' : 'optional';
   if (isCricket(item.key)) return item.date < t ? 'unlogged' : item.date === t ? 'today' : 'planned';
   if (item.date < t) return 'missed';
@@ -92,7 +97,7 @@ export function freeDays(item, from = U.today()) {
   for (const d of weekDays(item.week)) {
     if (d < from || d === item.date) continue;
     if (!state.settings.trainingDays.includes(U.dow(d))) continue;
-    if (itemsOn(d).some((i) => isCore(i.key))) continue;
+    if (itemsOn(d).some((i) => isCore(i.key) || isCricket(i.key))) continue;
     res.push(d);
   }
   return res;
@@ -122,20 +127,31 @@ export function sessionInfo(key, n) {
   const P = state.program;
   switch (key) {
     case 'strengthA':
-    case 'strengthB': {
+    case 'strengthB':
+    case 'fullBody': {
       const s = P.strength[key];
-      return { type: 'strength', title: s.title, subtitle: s.subtitle, minutes: s.minutes, rounds: w.rounds, finisher: key === 'strengthA' ? w.finA : w.finB, def: s };
+      // The week can carry its own exercise list (phases use different movements). Finishers are only in block 1.
+      const def = { ...s, exercises: w.ex?.[key] || s.exercises };
+      return { type: 'strength', title: s.title, subtitle: s.subtitle, minutes: s.minutes, rounds: w.rounds, finisher: (key === 'strengthA' ? w.finA : key === 'strengthB' ? w.finB : null) || null, def };
     }
+    case 'engine':
+      return { type: 'engine', title: 'Fitness', subtitle: w.engine?.title || 'Row, bike, core and stretch', minutes: w.engine?.minutes, flow: w.engine };
+    case 'stretch':
+      return { type: 'stretch', title: 'Long stretch', subtitle: 'Optional. A slow full-body mobility flow to keep you loose' };
     case 'tueRun':
       return { type: 'run', title: 'Run', subtitle: w.tue.title, minutes: w.tue.minutes, run: w.tue };
     case 'sunRun':
-      return { type: 'run', title: 'Long easy run', subtitle: w.sun.title, minutes: w.sun.minutes, run: w.sun };
+      return { type: 'run', title: w.ex ? 'Easy run' : 'Long easy run', subtitle: (w.sun || w.tue).title, minutes: (w.sun || w.tue).minutes, run: w.sun || w.tue };
     case 'floating':
       return { type: 'floating', title: P.floating.title, subtitle: P.floating.subtitle };
     case 'cricketTraining':
       return { type: 'cricket', title: 'Cricket training', subtitle: 'Log it when you get home' };
     case 'cricketGame':
       return { type: 'cricket', title: 'Cricket game', subtitle: 'Long day - see the game-day fuelling list' };
+    case 'cricketT20':
+      return { type: 'cricket', title: 'T20 match', subtitle: 'Midweek game. That is your session for today' };
+    case 'cricketDouble':
+      return { type: 'cricket', title: 'T20 double header', subtitle: 'Two games. Eat and drink between them' };
     default:
       return { type: 'other', title: key, subtitle: '' };
   }
@@ -266,12 +282,13 @@ export function weekSummary(n, t = U.today()) {
       if (statusOf(i, t) === 'done') done++;
     }
   }
+  const walkDays = elapsed.filter((d) => peekDay(d)?.walk).length;
   const mobilityDays = elapsed.filter((d) => peekDay(d)?.mobility).length;
   const ticks = elapsed.reduce((s, d) => s + nutritionScore(d), 0);
   const nutritionPct = elapsed.length ? Math.round((ticks / (elapsed.length * NUTRITION_ITEMS.length)) * 100) : 0;
   return {
     n, days, avg, prev, change: avg != null && prev != null ? avg - prev : null,
-    done, planned, km: kmBetween(days[0], days[6]), mobilityDays, elapsed: elapsed.length, nutritionPct,
+    done, planned, km: kmBetween(days[0], days[6]), mobilityDays, walkDays, elapsed: elapsed.length, nutritionPct,
   };
 }
 
@@ -284,23 +301,27 @@ export function coaching(n) {
     return msgs;
   }
   const drop = s.change != null ? -s.change : null;
+  // Weekly loss the plan needs, and the point below which a week counts as slow.
+  const st = state.settings;
+  const need = Math.max(0, U.round1(((st.startWeight - st.goalWeight) / Math.max(1, U.diffDays(st.startDate, st.goalDate))) * 7));
+  const slow = Math.min(0.4, Math.max(0.1, U.round1(need / 2)));
   if (n === 1) {
     msgs.push({ tone: 'info', text: 'Week 1 often shows a bigger drop from water and glycogen. Don\'t overreact to it either way.' });
   }
   if (n >= 2 && drop != null && drop > 1) {
     msgs.push({ tone: 'warn', text: `Down ${U.round1(drop)} kg this week. That's faster than needed. Add about 150 kcal a day (e.g. an extra fist of carbs on run days) to protect energy and muscle.` });
   }
-  if (n >= 2 && drop != null && drop < 0.4) {
+  if (n >= 2 && drop != null && drop < slow) {
     const p = weekSummary(n - 1);
     const prevDrop = p.change != null ? -p.change : null;
-    if (prevDrop != null && prevDrop < 0.4) {
-      msgs.push({ tone: 'warn', text: 'Under 0.4 kg a week for 2 weeks in a row. Cut about 150 kcal a day (e.g. drop the granola and half the rice) or add 2,000 steps a day.' });
+    if (prevDrop != null && prevDrop < slow) {
+      msgs.push({ tone: 'warn', text: 'Two slow weeks in a row on the scales. If your waist and photos have not changed either, cut about 150 kcal a day (e.g. drop the granola and half the rice) or add 2,000 steps a day.' });
     } else {
-      msgs.push({ tone: 'info', text: `Down ${U.round1(Math.max(drop, 0))} kg this week. One slow week is normal. If next week is also under 0.4 kg, adjust.` });
+      msgs.push({ tone: 'info', text: `Down ${U.round1(Math.max(drop, 0))} kg this week. One slow week is normal. If next week is slow too, adjust.` });
     }
   }
-  if (drop != null && drop >= 0.4 && (n === 1 || drop <= 1)) {
-    msgs.push({ tone: 'good', text: `Down ${U.round1(drop)} kg. On track - the plan needs about 0.7 kg a week. Keep doing what you're doing.` });
+  if (drop != null && drop >= slow && (n === 1 || drop <= 1)) {
+    msgs.push({ tone: 'good', text: `Down ${U.round1(drop)} kg. On track - the plan needs about ${need} kg a week. Keep doing what you're doing.` });
   }
   return msgs;
 }
@@ -321,10 +342,10 @@ export function streaks() {
 }
 
 // ---- mobility routine ---------------------------------------------------------------------
-// Rotates through the drill list. Calf stretch every day (calf care). 8 - 10 min, 15 min Fri and Sun.
+// Rotates through the drill list. Calf stretch every day (calf care). 8 - 10 min, longer on stretch days.
 export function mobilityRoutine(iso) {
   const list = state.program.mobility;
-  const long = [5, 0].includes(U.dow(iso));
+  const long = weekNum(iso) && week(weekNum(iso)).ex ? itemsOn(iso).some((i) => i.key === 'stretch') : [5, 0].includes(U.dow(iso));
   const targetSec = long ? 15 * 60 : 9 * 60;
   const calf = list.find((m) => m.id === 'calfWall');
   const others = list.filter((m) => m !== calf);
@@ -392,17 +413,19 @@ export function suggestedWeight(ex, name, date) {
 
 // Builds the timed sequence: warm-up, rounds of timed sets with changeovers, round rests,
 // finisher and cool-down. compress = shorter rests so more rounds fit the time budget.
-export function guidedStrength(key, n, rounds, date, compress = false, names = null) {
+// short = the 15 minute version: warm-up, one round, short cool-down.
+export function guidedStrength(key, n, rounds, date, compress = false, names = null, short = false) {
   const info = sessionInfo(key, n);
   const T = state.settings.timing;
   const tr = compress ? Math.min(T.transition, 10) : T.transition;
   const w = week(n) || {};
   const baseRest = w.roundRest ?? T.roundRest;
   const rest = compress ? Math.min(baseRest, 60) : baseRest;
-  const cool = compress ? Math.min(T.cooldown, 120) : T.cooldown;
+  const cool = short ? 60 : compress ? Math.min(T.cooldown, 120) : T.cooldown;
   const exs = info.def.exercises.map((id) => exerciseById(id)).filter(Boolean).map((e) => exerciseForWeek(e, n));
-  const segs = info.def.warmupSteps?.length
-    ? info.def.warmupSteps.map((x) => ({ l: x.l, s: x.s, k: 'warm', cue: x.cue, img: imgFor(x.l), sec: 'Warm-up' }))
+  const warm = info.def.warmupSteps;
+  const segs = warm?.length
+    ? warm.map((x) => ({ l: x.l, s: x.s, k: 'warm', cue: x.cue, img: imgFor(x.l), sec: 'Warm-up' }))
     : [{ l: 'Warm-up', s: T.warmup, k: 'warm', cue: info.def.warmup, sec: 'Warm-up' }];
   for (let r = 1; r <= rounds; r++) {
     exs.forEach((ex, i) => {
@@ -427,9 +450,9 @@ export function guidedStrength(key, n, rounds, date, compress = false, names = n
     });
     if (r < rounds) segs.push({ l: 'Round rest - water and breathe', s: rest, k: 'rest', img: imgFor(names?.[0] || exs[0]?.name), sub: `Round ${r + 1} of ${rounds} next: ${names?.[0] || exs[0]?.name}`, sec: `Round ${r}` });
   }
-  const finImg = typeImg(/row/i.test(info.finisher.label) ? 'row' : 'bike');
-  segs.push({ l: 'Set up for the finisher', s: 30, k: 'ready', sub: info.finisher.label, fin: true, sec: 'Finisher', img: finImg });
-  for (const s of flatten(info.finisher.segments)) segs.push({ ...s, img: s.img || finImg, fin: true, sec: 'Finisher', round: undefined, rounds: undefined, finRound: s.round, finRounds: s.rounds });
+  const finImg = info.finisher ? typeImg(/row/i.test(info.finisher.label) ? 'row' : 'bike') : null;
+  if (info.finisher && !short) segs.push({ l: 'Set up for the finisher', s: 30, k: 'ready', sub: info.finisher.label, fin: true, sec: 'Finisher', img: finImg });
+  if (info.finisher && !short) for (const s of flatten(info.finisher.segments)) segs.push({ ...s, img: s.img || finImg, fin: true, sec: 'Finisher', round: undefined, rounds: undefined, finRound: s.round, finRounds: s.rounds });
   segs.push({ l: 'Cool-down stretch', s: cool, k: 'hold', cue: 'Hip flexors, hamstrings, chest and shoulders. Slow breathing.', sec: 'Cool-down', img: imgFor('Kneeling hip flexor stretch') });
   return { segs, total: totalSec(segs), rounds, compress, info };
 }
@@ -452,4 +475,43 @@ export function guidedOptions(key, n, date) {
   best = best || { rounds: 2, compress: false };
   best.min = Math.round(guidedStrength(key, n, best.rounds, date, best.compress).total / 60);
   return { opts, best, planned };
+}
+
+// ---- fitness sessions and 15 minute versions ----------------------------------------------------
+// Give each step its own photo: rower, bike or the exercise shown.
+export function flowSegments(segments) {
+  let machine = 'row';
+  return flatten(segments).map((sg) => {
+    if (/row/i.test(sg.l)) machine = 'row';
+    else if (/bike|spin/i.test(sg.l)) machine = 'bike';
+    return { ...sg, img: imgFor(sg.l) || typeImg(machine) };
+  });
+}
+const sg = (l, s, k) => ({ l, s, k });
+export const SHORT_RUN = [sg('Brisk walk warm-up', 120, 'warm'), { x: 4, items: [sg('Run easy', 120, 'run'), sg('Walk', 45, 'walk')] }, sg('Walk cool-down', 120, 'cool')];
+export const SHORT_ENGINE = [sg('Easy row', 120, 'warm'), { x: 5, items: [sg('Row hard', 30, 'hard'), sg('Row easy', 60, 'easy')] },
+  sg('Dead bug', 45, 'hold'), sg('Side plank', 45, 'hold'), sg('Plank shoulder taps', 45, 'hold'), sg('Kneeling hip flexor stretch', 60, 'cool'), sg("Child's pose", 60, 'cool')];
+
+// ---- daily wins ---------------------------------------------------------------------------------
+// The five (or four) things to tick each day. 3 or more makes it a good day and keeps the streak alive.
+export const GOOD_DAY = 3;
+export function wins(iso) {
+  const d = peekDay(iso);
+  const main = itemsOn(iso).find((i) => isCore(i.key)) || itemsOn(iso).find((i) => isCricket(i.key));
+  const out = [{ key: 'walk', label: 'Walk', done: !!d?.walk }];
+  if (main) out.push({ key: 'session', label: isCricket(main.key) ? 'Cricket' : 'Session', done: !!activityFor(main.id), item: main });
+  out.push({ key: 'mobility', label: 'Mobility', done: !!d?.mobility });
+  out.push({ key: 'food', label: 'Food', done: nutritionScore(iso) >= 4, part: nutritionScore(iso) / 4 });
+  out.push({ key: 'weigh', label: 'Weigh-in', done: d?.weight != null });
+  return out;
+}
+export const winCount = (iso) => wins(iso).filter((w) => w.done).length;
+export function winStats(t = U.today()) {
+  const good = (d) => winCount(d) >= GOOD_DAY;
+  const dates = Object.keys(state.days).concat(state.activities.filter((a) => a.source !== 'strava').map((a) => a.date)).filter((d) => d <= t).sort();
+  let best = 0, run = 0;
+  if (dates.length) for (let d = dates[0]; d <= t; d = U.addDays(d, 1)) { run = good(d) ? run + 1 : 0; best = Math.max(best, run); }
+  const mon = U.mondayOf(t);
+  const week7 = Array.from({ length: 7 }, (_, i) => { const d = U.addDays(mon, i); return { d, n: winCount(d), of: wins(d).length }; });
+  return { streak: streak(good, t), best, week7, week: week7.reduce((a, x) => a + (x.d <= t ? x.n : 0), 0) };
 }

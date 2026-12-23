@@ -1,20 +1,30 @@
 // Today (or any single day): session, weigh-in, mobility, nutrition.
-import { state, day, peekDay } from '../store.js';
+import { state, day, peekDay, switchBlock } from '../store.js';
 import * as P from '../plan.js';
 import * as U from '../util.js';
-import { on, ui, card, commit, toast, openTimer, rerender, rings } from '../core.js';
+import { on, ui, card, commit, toast, openTimer, rerender, go } from '../core.js';
 import { heroBg, weekStrip } from '../visual.js';
 
 // Primary button for a session: guided start, run timer, log cricket or view the log.
 export function primaryAction(item, status, cls = 'cta') {
   const info = P.sessionInfo(item.key, item.week);
   if (status === 'done') return `<a class="${cls} cta-ghost" href="#/session/${item.id}">View log</a>`;
+  if (info.type === 'stretch') return `<button class="${cls}" data-act="mob-timer" data-date="${item.date}">Start stretch</button>`;
+  if (info.type === 'engine') return `<button class="${cls}" data-act="quick-timer" data-id="${item.id}">Start session</button>`;
   if (info.type === 'run') return `<button class="${cls}" data-act="quick-timer" data-id="${item.id}">Start run</button>`;
   if (info.type === 'strength') {
     const o = P.guidedOptions(item.key, item.week, item.date).best;
     return `<button class="${cls}" data-act="guided" data-key="${item.key}" data-n="${item.week}" data-date="${item.date}" data-r="${o.rounds}" data-c="${o.compress ? 1 : ''}" data-id="${item.id}" data-hash="#/session/${item.id}">Start session</button>`;
   }
   return `<a class="${cls}" href="#/session/${item.id}">${info.type === 'cricket' ? 'Log cricket' : 'Open'}</a>`;
+}
+
+// The 15 minute version of a session, for busy days. It counts as done.
+export function shortButton(item, cls = '') {
+  const type = P.sessionInfo(item.key, item.week).type;
+  if (type === 'strength') return `<button class="${cls}" data-act="guided" data-short="1" data-key="${item.key}" data-n="${item.week}" data-date="${item.date}" data-r="1" data-c="" data-id="${item.id}" data-hash="#/session/${item.id}">15 min version</button>`;
+  if (type === 'run' || type === 'engine') return `<button class="${cls}" data-act="quick-timer" data-short="1" data-id="${item.id}">15 min version</button>`;
+  return '';
 }
 
 export function sessionChips(item) {
@@ -43,6 +53,7 @@ export function sessionCard(item, t) {
   const status = P.statusOf(item, t);
   const act = P.activityFor(item.id);
   const canMove = P.isCore(item.key) && status !== 'done' && !item.extra;
+  if (info.type === 'stretch') info.minutes = P.mobilityRoutine(item.date).minutes;
   let sub = info.subtitle;
   if (act?.type === 'run' && act.distanceKm) sub = `${act.distanceKm} km in ${U.fmtDuration(act.durationSec)} - ${U.fmtPace(U.paceSec(act.distanceKm, act.durationSec))}`;
   const statusChip = status === 'done' ? '<span class="tag tag-good">&#10003; Complete</span>'
@@ -68,7 +79,7 @@ export function sessionCard(item, t) {
       ${meta.length ? `<div class="td-meta">${meta.map(([ic, t]) => `<span>${TI[ic]}${t}</span>`).join('')}</div>` : ''}
       ${item.extra?.note ? `<div class="hero2-note">${U.esc(item.extra.note)}</div>` : ''}
       ${primaryAction(item, status)}
-      <div class="hero2-links"><a href="#/session/${item.id}">Details</a>${canMove ? `<button data-act="move-open" data-id="${item.id}">Move</button>` : ''}${status === 'skipped' ? `<button data-act="unskip" data-id="${item.id}">Undo skip</button>` : ''}</div>
+      <div class="hero2-links"><a href="#/session/${item.id}">Details</a>${canMove ? `<button data-act="move-open" data-id="${item.id}">Move</button>` : ''}${status !== 'done' && P.isCore(item.key) ? shortButton(item) : ''}${status === 'skipped' ? `<button data-act="unskip" data-id="${item.id}">Undo skip</button>` : ''}</div>
     </div>
   </div>${movePanel(item)}`;
 }
@@ -90,12 +101,14 @@ const TI = {
   veg: svg('<path d="M5 19C5 10 10 5 19 5c0 9-5 14-14 14z"/><path d="M5 19l8-8"/>'),
   steps: svg('<path d="M7 14c-1.5 0-2.5-1.5-2.5-4S5.5 4 7.5 4 10 6 10 8.5 9 14 7 14zM5.5 17h3.5v1.5a1.8 1.8 0 0 1-3.5 0zM17 18c-2 0-3-5.5-3-8s1-4.5 2.5-4.5 3 2.5 3 5-1 7.5-2.5 7.5zM14.5 20.5h3.5"/>'),
 };
-const restIcon = () => '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 8a16 16 0 1 0 10 26A14 14 0 0 1 30 8z"/></svg>';
+const restIcon = () => '<svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.1"><circle cx="13" cy="4.5" r="2"/><path d="M12.5 8.5 10 14l3 2.5V21M10 14l-2.5 6.5M12.5 8.5 8.5 10l-1.5 3M12.5 8.5l2.5 3 3 .5"/></svg>';
 on('jump', (el) => document.getElementById(el.dataset.to)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
 on('quick-timer', (el) => {
   const item = P.findItem(el.dataset.id);
   const info = P.sessionInfo(item.key, item.week);
-  openTimer({ title: info.run.title, segments: info.run.segments, planId: item.id, onDoneHash: `#/session/${item.id}`, photo: 'run' });
+  const short = !!el.dataset.short;
+  if (info.type === 'engine') return openTimer({ title: short ? 'Fitness - 15 min version' : 'Fitness', segments: P.flowSegments(short ? P.SHORT_ENGINE : info.flow.segments), planId: item.id, onDoneHash: `#/session/${item.id}`, meta: { engine: true, date: item.date } });
+  openTimer({ title: short ? '4 x (2 min run / 45 sec walk)' : info.run.title, segments: short ? P.SHORT_RUN : info.run.segments, planId: item.id, onDoneHash: `#/session/${item.id}`, photo: 'run' });
 });
 
 on('move-open', (el) => { ui.moveOpen = ui.moveOpen === el.dataset.id ? null : el.dataset.id; rerender(); });
@@ -173,6 +186,11 @@ on('weigh', (form) => {
   const w = U.num(form.weight.value);
   if (w == null || w < 40 || w > 200) return toast('Enter a weight in kg');
   day(form.dataset.date).weight = U.round1(w);
+  // A new block takes its start weight from the first weigh-in when there was no recent one.
+  if (state.settings.startWeightPending && form.dataset.date >= (state.settings.firstDay || state.settings.startDate)) {
+    state.settings.startWeight = U.round1(w);
+    state.settings.startWeightPending = false;
+  }
   toast('Weight saved');
   commit();
 });
@@ -193,6 +211,56 @@ on('toggle-mob', (el) => { const d = day(el.dataset.date); d.mobility = !d.mobil
 on('mob-timer', (el) => {
   const r = P.mobilityRoutine(el.dataset.date);
   openTimer({ title: `Mobility - ${r.minutes} min`, segments: P.mobilitySegments(r.drills), meta: { mobilityDate: el.dataset.date } });
+});
+
+// ---- today's wins: the ticks, streak and week at the top of the page -------------------------------
+const WIN_IC = {
+  walk: svg('<circle cx="13" cy="4.5" r="2"/><path d="M12.5 8.5 10 14l3 2.5V21M10 14l-2.5 6.5M12.5 8.5 8.5 10l-1.5 3M12.5 8.5l2.5 3 3 .5"/>'),
+  session: svg('<path d="M4 10v4M7 7v10M17 7v10M20 10v4M7 12h10"/>'),
+  cricket: svg('<path d="M15 3l4 4L10 16l-4-4zM6.5 12.5 4 15M5 16l-2 2"/><circle cx="17" cy="17" r="2.5"/>'),
+  mobility: TI.stretch, food: TI.food, weigh: TI.scale,
+};
+const flame = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c1 4.5 6.5 6.5 6.5 12a6.5 6.5 0 0 1-13 0c0-3 1.8-5 3-6.5.4 2 1.3 3.200 2.7 3.5C11.5 8.5 10.5 6 12 2.5z"/></svg>';
+let seen = null; // wins already on screen, so only new ones animate
+function winsCard(t) {
+  const isToday = t === U.today();
+  const list = P.wins(t);
+  const n = list.filter((w) => w.done).length;
+  const all = n === list.length;
+  const s = P.winStats();
+  const prev = seen?.t === t ? seen : null;
+  const fresh = (w) => prev && w.done && !prev.done.has(w.key);
+  const party = prev && all && prev.done.size < list.length;
+  seen = { t, done: new Set(list.filter((w) => w.done).map((w) => w.key)) };
+  const left = list.length - n;
+  const line = all ? 'Full house. Every box ticked.' : n >= P.GOOD_DAY ? `Good day banked. ${left} more for a full house.` : n ? `${P.GOOD_DAY - n} more and today counts towards your streak.` : 'Start with the easy one. Tick something off.';
+  const btn = (w) => {
+    const act = w.key === 'walk' ? `data-act="toggle-walk" data-date="${t}"` : w.key === 'mobility' ? `data-act="toggle-mob" data-date="${t}"`
+      : w.key === 'session' ? `data-act="jump" data-to="c-sess"` : `data-act="jump" data-to="${w.key === 'food' ? 'c-food' : 'c-weigh'}"`;
+    const ic = w.key === 'session' && w.label === 'Cricket' ? WIN_IC.cricket : WIN_IC[w.key];
+    return `<button class="win ${w.done ? 'on' : ''} ${fresh(w) ? 'pop' : ''}" ${act} aria-label="${w.label}${w.done ? ', done' : ', not done yet'}" style="--p:${Math.round(Math.min(1, w.part || 0) * 100)}"><i>${ic}${w.done ? '<em>&#10003;</em>' : ''}</i><span>${w.label}</span></button>`;
+  };
+  const burst = party ? `<div class="win-party" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--r:${(i * 83) % 360}deg;--t:${(i % 7) * 60}ms;--c:${['#ffb23f', '#ff5a36', '#f3e3cb', '#ff9248'][i % 4]}"></i>`).join('')}</div>` : '';
+  return `<section class="card wins ${all ? 'full' : ''}">${burst}
+    <div class="wins-h"><div><small>${isToday ? "Today's wins" : 'Wins'}</small><b>${n}<span>/${list.length}</span></b></div>
+      ${isToday ? `<div class="wins-streak ${s.streak ? 'lit' : ''}">${flame}<span><b>${s.streak}</b><small>day streak</small></span></div>` : ''}</div>
+    <div class="wins-row n${list.length}">${list.map(btn).join('')}</div>
+    ${isToday ? `<p class="wins-line">${line}</p>
+    <div class="wins-week"><div class="ww-bars">${s.week7.map((x) => `<span class="${x.d === t ? 'now' : ''} ${x.n >= P.GOOD_DAY ? 'good' : ''}"><i><em style="height:${Math.round((x.n / x.of) * 100)}%"></em></i><small>${U.dayShort(x.d)[0]}</small></span>`).join('')}</div>
+      <div class="ww-t"><b>${s.week}</b><small>wins this week</small><em>Best streak ${s.best}</em></div></div>` : ''}
+  </section>`;
+}
+on('toggle-walk', (el) => { const d = day(el.dataset.date); d.walk = !d.walk; commit(); });
+
+function nextBlockCard() {
+  if (!state.pendingBlock) return '';
+  return `<section class="card next-block"><small>Up next</small><b class="disp">Your new block is ready</b>
+    <p>Easy lead-in from Friday 1 January, then 12 weeks from Monday 18 January. The app switches over by itself on 1 January.</p>
+    <button class="btn btn-block" data-act="start-block">Switch now and look around</button></section>`;
+}
+on('start-block', () => {
+  if (!confirm('Switch to the new block now? It replaces what is left of this one. All your logs, weigh-ins and ticks are kept.')) return;
+  if (switchBlock(true)) { toast('New block loaded'); go('#/week'); }
 });
 
 export function nutritionCard(t) {
@@ -220,10 +288,7 @@ export function renderToday(dateParam) {
   const daysLeft = U.diffDays(U.today(), s.goalDate);
   const items = P.itemsOn(t);
   const away = P.movedAway(t);
-  const d = peekDay(t);
-  const sum = n ? P.weekSummary(n) : null;
-  const food = P.nutritionScore(t);
-  const phase = n ? `Week ${n} - ${P.week(n).phase}` : t < s.startDate ? `Starts ${U.dayName(s.startDate)} ${U.fmtDate(s.startDate)}` : 'Program finished';
+  const phase = n ? `Week ${n} - ${P.week(n).phase}` : t < s.startDate ? `Starts ${U.fmtDate(s.firstDay || s.startDate)}` : 'Program finished';
   // Goal countdown ring: share of the time from program start to the goal date already behind you.
   const span = Math.max(1, U.diffDays(s.startDate, s.goalDate));
   const gone = Math.max(0, Math.min(1, U.diffDays(s.startDate, U.today()) / span));
@@ -238,47 +303,26 @@ export function renderToday(dateParam) {
   </div>`;
   html += weekStrip(t);
   if (!isToday) html += `<a class="btn btn-block back-today" href="#/today">Back to today</a>`;
-  if (isToday) html += backupBanner() + missedBanner(t);
+  if (t <= U.today()) html += winsCard(t);
+  if (isToday) html += nextBlockCard();
 
   let sessions = items.map((i) => sessionCard(i, U.today())).join('');
   if (away) sessions += `<div class="note">${U.esc(P.sessionInfo(away.key, away.week).title)} moved to ${U.dayName(away.to)} ${U.fmtDate(away.to)}</div>`;
   if (!items.length && !away) {
     sessions = `<div class="hero2 hero2-rest"><div class="hb-graphic g-rest">${restIcon()}</div><div class="hb-shade"></div><div class="hero2-in">
-      <div class="disp hero2-title">${n ? 'Rest day' : t < s.startDate ? 'Get ready' : 'Done'}</div>
-      <div class="hero2-sub">${n ? 'Mobility and a walk if you feel like it.' : t < s.startDate ? `Week 1 starts ${U.dayName(s.startDate)} ${U.fmtDate(s.startDate)}. Practise the weigh-in, mobility and food ticks.` : `The program finished on ${U.fmtDate(s.endDate)}.`}</div>
+      <div class="disp hero2-title">${n ? 'Walk day' : t < s.startDate ? 'Get ready' : 'Done'}</div>
+      <div class="hero2-sub">${n ? (s.firstDay && t < s.firstDay ? `Nothing planned yet. The lead-in starts ${U.dayName(s.firstDay)} ${U.fmtDate(s.firstDay)}.` : 'No session today. Get your walk in and do a few minutes of mobility.') : t < s.startDate ? `The new block starts ${U.dayName(s.firstDay || s.startDate)} ${U.fmtDate(s.firstDay || s.startDate)}. Your daily ticks count from today.` : `The program finished on ${U.fmtDate(s.endDate)}.`}</div>
     </div></div>`;
   }
   if (n && P.week(n).notes && t === P.weekStart(n)) sessions += `<div class="note">${U.esc(P.week(n).notes)}</div>`;
-  html += sessions;
-
-  // Habit tiles: tap to jump to the full card below.
-  const list = P.weights();
-  const a7 = P.avg7(t, list) ?? (list.length ? list[list.length - 1].w : null);
-  const lost = a7 != null ? s.startWeight - a7 : 0;
-  const wPct = Math.max(0, Math.min(100, (lost / (s.startWeight - s.goalWeight)) * 100));
-  const mob = P.mobilityRoutine(t);
-  // Daily rings: weigh-in, food ticks and mobility, with a legend that jumps to each card.
-  const nFood = P.NUTRITION_ITEMS.length;
-  const closed = (d?.weight != null ? 1 : 0) + (food === nFood ? 1 : 0) + (d?.mobility ? 1 : 0);
-  const leg = (to, cls, ic, name, val, sub) => `<button class="td-leg ${cls}" data-act="jump" data-to="${to}"><span class="td-ic">${TI[ic]}</span><span><small>${name}</small><b>${val}</b></span><em>${sub}</em></button>`;
-  html += `<section class="card td-card td-rings">
-    <div class="td-rw">${rings([
-      { pct: d?.weight != null ? 1 : 0, color: '#ffb23f' },
-      { pct: food / nFood, color: '#ff9248' },
-      { pct: d?.mobility ? 1 : 0, color: '#f3e3cb' },
-    ], `${closed}/3`, '', 132)}</div>
-    <div class="td-legs">
-      ${leg('c-weigh', 'ic-w', 'scale', 'Weigh-in', d?.weight != null ? `${d.weight} kg` : 'Not yet', a7 != null ? `${Math.round(wPct)}% to goal` : '')}
-      ${leg('c-food', 'ic-f', 'food', 'Nutrition', `${food} of ${nFood}`, food === nFood ? 'All ticked' : `${nFood - food} to go`)}
-      ${leg('c-mob', 'ic-m', 'stretch', 'Mobility', d?.mobility ? 'Done' : `${mob.minutes} min`, d?.mobility ? '&#10003;' : 'Guided')}
-    </div>
-  </section>`;
+  html += `<div id="c-sess">${sessions}</div>`;
+  if (isToday) html += missedBanner(t) + backupBanner();
 
   html += weighCard(t);
   html += mobilityCard(t);
   html += nutritionCard(t);
   if (n && U.diffDays(t, P.weekDays(n)[6]) <= 1) {
-    html += card(`<h2>Weekly check-in</h2><p>Review week ${n}: weight trend, sessions, km and nutrition.</p><a class="btn btn-primary btn-block" href="#/checkin/${n}">Open week ${n} check-in</a>`);
+    html += card(`<h2>${P.week(n).check ? 'Measure-up week' : 'Weekly check-in'}</h2><p>${P.week(n).check ? 'Record your waist, push-ups, plank and toe reach, and take a front and side photo.' : `Review week ${n}: weight trend, sessions, walks and food.`}</p><a class="btn btn-primary btn-block" href="#/checkin/${n}">Open week ${n} check-in</a>`);
   }
   html += `<div class="td-big"><small>The bigger goal</small><p>${U.esc(s.longTermGoal)}.</p></div>`;
   return { title: isToday ? 'Today' : U.fmtDate(t), html };

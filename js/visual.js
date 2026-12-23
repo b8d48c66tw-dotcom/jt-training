@@ -19,8 +19,8 @@ export function sessionVisual(item) {
     const img = first ? P.imgFor(P.exerciseForWeek(first, item.week).name) : null;
     if (img) return { key: img, photo: P.imgSrc(img, 1), ill: P.isIll(img), type: 'strength' };
   }
-  const run = info.type === 'run' ? P.typeImg('run') : null;
-  if (run) return { key: run, photo: P.imgSrc(run), ill: P.isIll(run), type: 'run' };
+  const other = info.type === 'run' ? P.typeImg('run') : info.type === 'engine' ? P.typeImg('row') : info.type === 'stretch' ? P.imgFor("World's greatest stretch") : null;
+  if (other) return { key: other, photo: P.imgSrc(other), ill: P.isIll(other), type: info.type };
   return { photo: null, type: info.type === 'other' ? 'floating' : info.type };
 }
 
@@ -102,7 +102,7 @@ export function programGrid(currentN) {
   const pct = total ? Math.round((done / total) * 100) : 0;
   const s = state.settings;
   return `<section class="card program">
-    <div class="card-head"><span class="disp disp-sm">9-week program</span><span class="teal small">${U.fmtDate(s.startDate)} - ${U.fmtDate(s.endDate)}</span></div>
+    <div class="card-head"><span class="disp disp-sm">${P.weekCount()}-week program</span><span class="teal small">${U.fmtDate(s.firstDay || s.startDate)} - ${U.fmtDate(s.endDate)}</span></div>
     <div class="prog-line"><b>${done} / ${total}</b><div class="prog-bar"><i style="width:${pct}%"></i></div><span class="muted small">sessions</span></div>
     <div class="gr-head"><span></span>${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => `<span>${x}</span>`).join('')}</div>
     ${rows.join('')}

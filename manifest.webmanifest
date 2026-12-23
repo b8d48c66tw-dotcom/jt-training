@@ -1,7 +1,7 @@
 {
   "name": "JT Training",
   "short_name": "JT Training",
-  "description": "Josh's 9-week training and nutrition tracker",
+  "description": "Josh's training and nutrition tracker",
   "start_url": "./#/today",
   "scope": "./",
   "display": "standalone",

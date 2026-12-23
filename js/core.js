@@ -123,10 +123,10 @@ export function openTimer({ title, segments, planId = null, onDoneHash = null, s
   el.hidden = false;
   document.body.classList.add('no-scroll');
   el.className = 'timer ss';
-  const name = title.replace(/ - \d+ rounds$/, '');
+  const name = title.replace(/ - \d+ rounds?$/, '');
   const rounds = segs.find((sg) => sg.rounds)?.rounds;
   const exCount = new Set(segs.filter((sg) => sg.k === 'work' && sg.ex != null).map((sg) => sg.ex)).size;
-  const kind = meta?.guided ? 'Guided strength' : meta?.mobilityDate ? 'Mobility' : photo === 'run' ? 'Run' : fallback ? 'Finisher' : 'Session';
+  const kind = meta?.guided ? 'Guided strength' : meta?.mobilityDate ? 'Mobility' : photo === 'run' ? 'Run' : meta?.engine ? 'Fitness' : fallback ? 'Finisher' : 'Session';
   const date = meta?.date || meta?.mobilityDate || (planId ? planId.slice(0, 10) : null);
   const stats = [
     [total ? Math.round(total / 60) : '-', total ? `min${hasOpen ? ' +' : ''}` : 'open'],
@@ -257,7 +257,7 @@ function renderRunning(v) {
     if (b) b.style.width = `${Math.round(fill * 100)}%`;
   });
   const secName = sectionOf(sg);
-  set('sec', sg.round ? `Round ${sg.round} of ${sg.rounds}` : sg.finRound ? `${secName} ${sg.finRound} of ${sg.finRounds}` : secName === 'Main' ? active.title.replace(/ - \d+ rounds$/, '') : secName);
+  set('sec', sg.round ? `Round ${sg.round} of ${sg.rounds}` : sg.finRound ? `${secName} ${sg.finRound} of ${sg.finRounds}` : secName === 'Main' ? active.title.replace(/ - \d+ rounds?$/, '') : secName);
   const kindTxt = KIND_LABEL[sg.k] || '';
   set('kind', kindTxt.toLowerCase() === secName.toLowerCase() ? '' : kindTxt);
   // Rests: short title, the rest of the label becomes the cue ("Round rest - water and breathe").
@@ -354,14 +354,14 @@ function renderDone(el, v) {
   if (mobilityDate) { day(mobilityDate).mobility = true; saveState(); }
   const hasThisWeek = state.activities.some((a) => ['strength', 'run', 'cardio'].includes(a.type) && U.mondayOf(a.date) === U.mondayOf(U.today()));
   const streak = weekStreak() + (hasThisWeek ? 0 : 1);
-  const title = active.title.replace(/ - \d+ rounds$/, '');
+  const title = active.title.replace(/ - \d+ rounds?$/, '');
   const tile = (b, s, cls = '') => `<div class="${cls}"><b>${b}</b><span>${s}</span></div>`;
   let stats, extra = '', ctas;
   if (guided) {
     const d = active.summaryData = guidedSummaryData();
     const vol = d.volume >= 1000 ? `${U.round1(d.volume / 1000)}k` : String(Math.round(d.volume));
     stats = `<div class="wide"><p><b>${U.fmtDuration(d.sec)}</b><span>Total time</span></p><p><b>${d.rounds}/${active.segs.find((x) => x.rounds)?.rounds || d.rounds}</b><span>Rounds</span></p></div>`
-      + tile(vol, 'Kg lifted') + tile(d.totalReps, 'Reps') + tile(d.fin ? '&#10003;' : '-', 'Finisher') + tile(d.pbs ? `+${d.pbs}` : '0', 'Heavier lifts', d.pbs ? 'hi' : '');
+      + tile(vol, 'Kg lifted') + tile(d.totalReps, 'Reps') + (active.segs.some((x) => x.fin) ? tile(d.fin ? '&#10003;' : '-', 'Finisher') : tile(d.exercises.filter((e) => e.reps.some((r) => r != null)).length, 'Exercises')) + tile(d.pbs ? `+${d.pbs}` : '0', 'Heavier lifts', d.pbs ? 'hi' : '');
     extra = `<div class="dn-effort">
         <div class="dn-q"><span>How hard was it?</span><b data-r="eff">${EFFORT[active.effort]}</b></div>
         <div class="effort">${[5, 6, 7, 8, 9].map((n) => `<button class="${n === active.effort ? 'on' : ''}" data-act="done-effort" data-v="${n}">${n}</button>`).join('')}</div>
@@ -371,6 +371,10 @@ function renderDone(el, v) {
   } else if (mobilityDate) {
     stats = tile(U.fmtDuration(v.totalElapsed), 'Total time') + tile('&#10003;', 'Mobility ticked');
     ctas = '<button class="cta cta-block" data-act="timer-close">Done</button>';
+  } else if (active.meta?.engine) {
+    active.engineSec = Math.round(v.totalElapsed);
+    stats = tile(U.fmtDuration(v.totalElapsed), 'Total time') + tile(streak, 'Week streak');
+    ctas = '<button class="cta cta-block" data-act="done-engine">Save session</button><button class="dn-link" data-act="timer-log">Add details first</button>';
   } else {
     stats = tile(U.fmtDuration(v.totalElapsed), 'Total time') + tile(streak, 'Week streak');
     ctas = active.onDoneHash ? '<button class="cta cta-block" data-act="timer-log">Log it</button>' : '<button class="cta cta-block" data-act="timer-close">Done</button>';
@@ -409,8 +413,21 @@ on('done-save', () => {
   state.activities.push({
     id: U.uid(), date: d.date, type: 'strength', title: info.title, sessionKey: m.key, planId: active.planId,
     exercises: d.exercises.map((e) => ({ id: e.id, name: e.name, weight: e.weight, reps: e.reps, unit: e.unit })),
-    rounds: d.rounds, effort: active.effort, finisherDone: d.fin, finisher: info.finisher.label,
+    rounds: d.rounds, effort: active.effort, finisherDone: d.fin, finisher: info.finisher?.label || null,
     durationSec: d.sec, avgHr: null, notes: '', source: 'manual', externalId: null, created: new Date().toISOString(),
+  });
+  if (active.planId) delete state.skips[active.planId];
+  closeTimer();
+  toast('Session saved. Nice work.');
+  commit(false);
+  go('#/today');
+});
+
+// Fitness sessions save in one tap: time only, details can be added later.
+on('done-engine', () => {
+  state.activities.push({
+    id: U.uid(), date: active.meta.date, type: 'cardio', title: 'Fitness - rower and bike', sessionKey: 'engine', planId: active.planId,
+    machine: 'RowErg and BikeErg', durationSec: active.engineSec, distanceM: null, avgHr: null, felt: null, notes: '', source: 'manual', externalId: null, created: new Date().toISOString(),
   });
   if (active.planId) delete state.skips[active.planId];
   closeTimer();

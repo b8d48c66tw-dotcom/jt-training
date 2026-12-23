@@ -9,6 +9,7 @@ const svg = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const IC = {
   clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
   heart: svg('<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>'),
+  walk: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="M12.5 8.5 10 14l3 2.5V21M10 14l-2.5 6.5M12.5 8.5 8.5 10l-1.5 3M12.5 8.5l2.5 3 3 .5"/></svg>',
   moon: svg('<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>'),
   info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5v.01"/>'),
 };
@@ -65,7 +66,7 @@ export function renderWeek(nParam) {
   const tile = (label, value, pct, cls) => `<div class="pw-stat ${cls}"><b>${value}</b><span>${label}</span><i><em style="width:${Math.round(Math.max(0, Math.min(1, pct)) * 100)}%"></em></i></div>`;
   html += `<div class="pw-stats">
     ${tile('Sessions', `${sum.done}/${sum.planned}`, sum.planned ? sum.done / sum.planned : 0, 'c-teal')}
-    ${tile('Km run', U.round1(sum.km), 0, 'c-blue no-bar')}
+    ${tile('Walks', `${sum.walkDays}/7`, sum.walkDays / 7, 'c-blue')}
     ${tile('Mobility', `${sum.mobilityDays}/7`, sum.mobilityDays / 7, 'c-violet')}
     ${tile('Food', `${sum.nutritionPct}%`, sum.nutritionPct / 100, 'c-sky')}
   </div>`;
@@ -79,8 +80,8 @@ export function renderWeek(nParam) {
     const dd = peekDay(d);
     let cards = items.map((i) => sessionCardRow(i, t)).join('');
     if (away) cards += `<div class="pw-rest">${IC.moon}<span><b>${U.esc(P.sessionInfo(away.key, away.week).title)} moved</b><small>Now on ${U.dayName(away.to)}</small></span></div>`;
-    if (!items.length && !away) cards = `<a class="pw-rest" href="#/day/${d}">${IC.moon}<span><b>Rest day</b><small>Mobility and a walk</small></span></a>`;
-    const habits = `${dd?.weight != null ? `<span>${dd.weight} kg</span>` : ''}${dd?.mobility ? '<span class="v">Mobility &#10003;</span>' : ''}${P.nutritionScore(d) ? `<span class="b">Food ${P.nutritionScore(d)}/5</span>` : ''}`;
+    if (!items.length && !away) cards = `<a class="pw-rest" href="#/day/${d}">${IC.walk}<span><b>${state.settings.firstDay && d < state.settings.firstDay ? 'Before the block' : 'Walk day'}</b><small>${state.settings.firstDay && d < state.settings.firstDay ? 'Nothing planned' : 'A walk and some mobility'}</small></span></a>`;
+    const habits = `${dd?.weight != null ? `<span>${dd.weight} kg</span>` : ''}${dd?.walk ? '<span>Walk &#10003;</span>' : ''}${dd?.mobility ? '<span class="v">Mobility &#10003;</span>' : ''}${P.nutritionScore(d) ? `<span class="b">Food ${P.nutritionScore(d)}/5</span>` : ''}`;
     html += `<li class="pw-day st-${st}${d === t ? ' is-today' : ''}${d < t ? ' is-past' : ''}">
       <a class="pw-date" href="#/day/${d}"><small>${U.dayShort(d)}</small><b>${st === 'done' || st === 'cricket-done' ? '&#10003;' : U.parse(d).getDate()}</b></a>
       <div class="pw-cards">${cards}${habits ? `<div class="pd-habits pw-habits">${habits}</div>` : ''}</div>
@@ -94,7 +95,7 @@ export function renderWeek(nParam) {
     const img = P.typeImg(key);
     return `<div class="pw-fin">${img ? `<img src="${P.imgSrc(img, 1)}" alt="" loading="lazy">` : ''}<span><small>${which} finisher</small><b>${U.esc(label)}</b></span></div>`;
   };
-  html += `<div class="pw-kick">Finishers this week</div><div class="pw-fins">${fin('bike', w.finA.label, 'Strength A')}${fin('row', w.finB.label, 'Strength B')}</div>`;
+  if (w.finA) html += `<div class="pw-kick">Finishers this week</div><div class="pw-fins">${fin('bike', w.finA.label, 'Strength A')}${fin('row', w.finB.label, 'Strength B')}</div>`;
   html += programGrid(n);
   html += `<a class="cta cta-ghost cta-block" href="#/checkin/${n}">Week ${n} check-in</a>`;
   return { title: 'Plan', html };

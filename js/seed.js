@@ -3,7 +3,9 @@
 // editable from Settings > Edit program. Changing this file later does not
 // overwrite what is already on the phone.
 
-export const SEED_VERSION = 4;
+import { applyBlock } from './block2.js';
+
+export const SEED_VERSION = 5;
 
 // ---- helpers for building interval segments -------------------------------
 // Segment: { l: label, s: seconds (0 = open-ended, tap Next when done), k: kind }
@@ -345,7 +347,7 @@ export const nutrition = {
   dinner: {
     guidance: [
       'Plate split: half veg, a quarter protein (a bigger palm, about 150 - 200 g), a quarter carbs.',
-      'Run days (Tuesday and Sunday): a bit more carbs, about an extra half fist.',
+      'Run days: a bit more carbs, about an extra half fist.',
       'Aim for about 600 kcal and 45 - 50 g protein.',
       'Cook with minimal oil, go easy on sauces (low-sugar options like Mingle), add cottage cheese or Greek yoghurt for creaminess.',
     ],
@@ -462,8 +464,9 @@ export const historyActivities = history.map(([id, date, km, sec, kind, name]) =
   created: date + 'T00:00:00',
 }));
 
+// A new install starts on the current block; block 1 above is only the base it builds on.
 export function buildInitialState() {
-  return {
+  const s = applyBlock({
     schema: 1,
     seedVersion: SEED_VERSION,
     settings: structuredClone(settings),
@@ -475,5 +478,7 @@ export function buildInitialState() {
     skips: {},    // planId -> true
     checkins: {}, // week number -> { notes }
     meta: { created: new Date().toISOString(), lastBackup: null },
-  };
+  });
+  s.pastBlocks = [];
+  return s;
 }
